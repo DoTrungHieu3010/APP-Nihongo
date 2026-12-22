@@ -1,0 +1,1167 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NihonGo — Học Tiếng Nhật Cộng Đồng</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- ==================== STACKED HEADER (Figma Node 3:428) ==================== -->
+    <header class="stacked-header">
+      <!-- Row 1: Topbar -->
+      <div class="topbar-row">
+        <div class="brand" id="brandHome" role="button" tabindex="0">
+          <h1 class="brand-title">NihonGo</h1>
+          <span class="brand-sub">Học Tiếng Nhật Cộng Đồng</span>
+        </div>
+
+        <div class="study-tools">
+          <div class="segmented-control" id="speedSegmentedControl" aria-label="Tốc độ nghe">
+            <button class="seg-btn seg-btn-compact" data-speed="0.6" type="button">0.6x</button>
+            <button class="seg-btn seg-btn-compact" data-speed="0.75" type="button">0.75x</button>
+            <button class="seg-btn seg-btn-compact active" data-speed="1" type="button">1.0x</button>
+            <button class="seg-btn seg-btn-compact" data-speed="1.2" type="button">1.2x</button>
+          </div>
+          <button class="btn btn-outline btn-sm" id="openQuickDictBtn" type="button">Tra từ nhanh</button>
+          <span class="tag-pill tag-success" id="networkStatusBadge">Trực tuyến</span>
+        </div>
+
+        <div class="personal-controls">
+          <span class="inline-stat" id="headerStreakCount">Streak: 0 ngày</span>
+          <span class="inline-stat" id="headerXpCount">XP: 0</span>
+
+          <div id="guestAuthBox" class="auth-actions">
+            <button class="btn btn-outline btn-xs" id="openLoginBtn" type="button">Đăng nhập</button>
+            <button class="btn btn-primary btn-xs" id="openRegisterBtn" type="button">Đăng ký</button>
+          </div>
+
+          <div id="userAuthBox" class="auth-actions hidden">
+            <span class="tag-pill tag-secondary" id="currentUserDisplay">Thành viên</span>
+            <button class="btn btn-ghost btn-xs" id="logoutBtn" type="button">Đăng xuất</button>
+          </div>
+
+          <button class="btn btn-outline btn-xs" id="themeToggleBtn" type="button">Giao diện tối</button>
+        </div>
+      </div>
+
+      <!-- Row 2: Subnavigation -->
+      <nav class="subnav-row" aria-label="Điều hướng chính">
+        <button class="subnav-tab active" data-tab="lessons" type="button">Bài học &amp; Chọn từ</button>
+        <button class="subnav-tab" data-tab="flashcard" type="button">
+          <span>Sổ tay &amp; Flashcard SRS</span>
+          <span class="tag-pill tag-primary" id="navSrsDueCount">0</span>
+        </button>
+        <button class="subnav-tab" data-tab="exercises" type="button">Bài tập tương tác</button>
+        <button class="subnav-tab" data-tab="skills" type="button">Luyện 4 kỹ năng</button>
+        <button class="subnav-tab" data-tab="reference" type="button">Bảng chữ &amp; Kho từ vựng</button>
+        <button class="subnav-tab" data-tab="motivation" type="button">Tiến độ &amp; Xếp hạng</button>
+      </nav>
+
+      <!-- Row 3: SRS Reminder Strip -->
+      <div class="srs-reminder-row hidden" id="dailyReminderBanner">
+        <div class="reminder-msg-wrap">
+          <span class="reminder-eyebrow">SRS HÔM NAY</span>
+          <span class="reminder-body" id="dailyReminderText">Bạn có thẻ đến hạn. Dành 5 phút để giữ nhịp học.</span>
+        </div>
+        <div class="row-actions">
+          <button class="btn btn-primary btn-xs" id="reminderStartSrsBtn" type="button">Ôn tập SRS ngay</button>
+          <button class="btn btn-ghost btn-xs" id="dismissReminderBtn" type="button">Ẩn thông báo</button>
+        </div>
+      </div>
+
+      <!-- Row 4: Selection Bar -->
+      <div class="selection-row" id="selectionBar">
+        <span class="selection-text" id="selectionSummaryLine">Đang chọn 0 mục</span>
+        <div class="row-actions">
+          <button class="btn btn-ghost btn-xs" id="clearSelectionBtn" type="button">Bỏ chọn hết</button>
+          <button class="btn btn-secondary btn-xs" id="goFlashcardBtn" type="button">Ôn Flashcard SRS</button>
+          <button class="btn btn-outline btn-xs" id="goQuizBtn" type="button">Làm Bài tập ngay</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- ==================== MAIN CONTENT ==================== -->
+    <main class="main-content">
+      <!-- ==================== TAB 1: BÀI HỌC & CHỌN TỪ (Nodes 3:28 & 3:29) ==================== -->
+      <section class="tab-panel active" id="tab-lessons">
+        <!-- VIEW 1A: LỘ TRÌNH (Node 3:28) -->
+        <div id="lessonsRoadmapView" class="tab-view-stack" style="display:flex; flex-direction:column; gap:20px;">
+          <div class="learning-overview-card">
+            <div class="hero-composition">
+              <div class="editorial-headline">
+                <p class="eyebrow-label" id="heroJournalEyebrow">NIHONGO JOURNAL   /   BÀI HỌC 01</p>
+                <h2 class="hero-display-title">Học tiếng Nhật,<br />từng chữ một.</h2>
+                <p class="hero-lead">
+                  Từ nét chữ đầu tiên đến câu chào tự nhiên. Học theo lộ trình, luyện cùng cộng đồng và ôn lại đúng lúc.
+                </p>
+                <div class="hero-actions">
+                  <button class="btn btn-primary btn-lg" id="heroContinueBtn" type="button">Tiếp tục bài học</button>
+                  <button class="btn btn-outline btn-lg" id="heroSwitchSelectorBtn" type="button">Chọn chữ &amp; từ</button>
+                </div>
+              </div>
+
+              <div class="jp-specimen-card" id="heroSpecimenCard" title="Bấm để nghe phát âm mẫu">
+                <div class="specimen-meta-row">
+                  <span>CHỮ CÁI NHẬP MÔN</span>
+                  <span>VOL. 01</span>
+                </div>
+                <div class="specimen-chars">あいう</div>
+                <div class="specimen-hairline"></div>
+                <div class="specimen-meta-row">
+                  <span>HIRAGANA</span>
+                  <span>A / I / U</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="community-metrics-grid">
+              <div class="comm-metric-card">
+                <span class="comm-metric-label">TỪ VỰNG CÔNG KHAI</span>
+                <span class="comm-metric-value" id="commVocabCount">60</span>
+              </div>
+              <div class="comm-metric-card">
+                <span class="comm-metric-label">THÀNH VIÊN</span>
+                <span class="comm-metric-value" id="commUserCount">0</span>
+              </div>
+              <div class="comm-metric-card">
+                <span class="comm-metric-label">ĐÃ THUỘC</span>
+                <span class="comm-metric-value" id="headerMasteredCount">0</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Mastery at a glance -->
+          <div class="mastery-glance-grid">
+            <div class="mastery-bar-card">
+              <div class="mastery-bar-top">
+                <span class="mastery-bar-name">Hiragana</span>
+                <span class="mastery-bar-ratio" id="statHiraganaProgress">0/104</span>
+              </div>
+              <div class="progress-track">
+                <div class="progress-fill" id="barHiraganaFill" style="width: 0%"></div>
+              </div>
+            </div>
+
+            <div class="mastery-bar-card">
+              <div class="mastery-bar-top">
+                <span class="mastery-bar-name">Katakana</span>
+                <span class="mastery-bar-ratio" id="statKatakanaProgress">0/104</span>
+              </div>
+              <div class="progress-track">
+                <div class="progress-fill" id="barKatakanaFill" style="width: 0%"></div>
+              </div>
+            </div>
+
+            <div class="mastery-bar-card">
+              <div class="mastery-bar-top">
+                <span class="mastery-bar-name">Từ vựng</span>
+                <span class="mastery-bar-ratio" id="statVocabProgress">0/60</span>
+              </div>
+              <div class="progress-track">
+                <div class="progress-fill" id="barVocabFill" style="width: 0%"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Roadmap heading -->
+          <div class="screen-toolbar">
+            <div class="screen-intro-left">
+              <p class="eyebrow-label">LỘ TRÌNH / 03 CẤP ĐỘ</p>
+              <h3 class="screen-title">Bài học theo cấp độ</h3>
+            </div>
+            <div class="segmented-control lesson-mode-switch">
+              <button class="seg-btn active" data-hub-mode="curriculum" type="button">Lộ trình</button>
+              <button class="seg-btn" data-hub-mode="custom" type="button">Chọn chữ &amp; từ</button>
+            </div>
+          </div>
+
+          <!-- Three-level roadmap cards -->
+          <div id="curriculumContainer" class="roadmap-grid"></div>
+        </div>
+
+        <!-- VIEW 1B: BỘ CHỌN CHỮ & TỪ (Node 3:29) -->
+        <div id="customSelectorWrapper" class="hidden" style="display:flex; flex-direction:column; gap:20px;">
+          <div class="screen-intro">
+            <div class="screen-intro-left">
+              <p class="eyebrow-label">01 / BỘ CHỌN</p>
+              <h2 class="screen-title">Chọn chữ và từ để ôn</h2>
+              <p class="screen-desc">Tạo bộ luyện riêng từ các nhóm chữ hoặc kho từ vựng cộng đồng.</p>
+            </div>
+            <span class="section-index">01 / 06</span>
+          </div>
+
+          <div class="source-filter-card">
+            <div class="screen-toolbar">
+              <div class="segmented-control lesson-mode-switch">
+                <button class="seg-btn" data-hub-mode="curriculum" type="button">Lộ trình</button>
+                <button class="seg-btn active" data-hub-mode="custom" type="button">Chọn chữ &amp; từ</button>
+              </div>
+
+              <div class="segmented-control" id="sourceFilterGroup">
+                <button class="seg-btn active" data-source="hiragana" type="button">Hiragana</button>
+                <button class="seg-btn" data-source="katakana" type="button">Katakana</button>
+                <button class="seg-btn" data-source="vocab" type="button">Từ vựng</button>
+              </div>
+            </div>
+
+            <span class="field-label">CHỌN NHANH</span>
+            <div class="row-actions" id="quickSelectGroup"></div>
+          </div>
+
+          <div id="selectorGroupsContainer" class="kana-selector-grid-2"></div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 2: SỔ TAY & FLASHCARD SRS (Nodes 3:30 - 3:33) ==================== -->
+      <section class="tab-panel" id="tab-flashcard">
+        <div class="screen-intro">
+          <div class="screen-intro-left">
+            <p class="eyebrow-label" id="srsEyebrow">02 / ÔN TẬP NGẮT QUÃNG</p>
+            <h2 class="screen-title" id="srsMainTitle">Sổ tay &amp; Flashcard SRS</h2>
+            <p class="screen-desc" id="srsMainDesc">Mỗi lần nhớ lại là một lần ghi nhớ lâu hơn.</p>
+          </div>
+          <span class="section-index">02 / 06</span>
+        </div>
+
+        <div class="screen-toolbar">
+          <div class="segmented-control" id="srsSubTabToggle">
+            <button class="seg-btn active" data-srs-view="deck" type="button">Flashcard SRS</button>
+            <button class="seg-btn" data-srs-view="notebook" type="button">Từ đã lưu</button>
+          </div>
+          <div id="srsToolbarRight">
+            <span class="tag-pill tag-secondary" id="fcSrsCycleBadge">CHU KỲ SRS 01</span>
+            <button class="btn btn-primary btn-md hidden" id="studyNotebookDueBtn" type="button">Ôn thẻ đến hạn</button>
+          </div>
+        </div>
+
+        <!-- VIEW 2A: FLASHCARD SRS WORKSPACE -->
+        <div id="srsDeckView" class="srs-workspace-grid">
+          <!-- Sidebar Thiết lập phiên ôn -->
+          <aside class="srs-sidebar-card">
+            <div>
+              <p class="eyebrow-label">THIẾT LẬP / PHIÊN ÔN</p>
+              <h3 class="srs-sidebar-title">Bộ thẻ đang ôn</h3>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="fcDeckSourceSelect">NGUỒN THẺ</label>
+              <select class="field-select" id="fcDeckSourceSelect">
+                <option value="selected">Các mục đang chọn</option>
+                <option value="due">Thẻ đến hạn SRS hôm nay</option>
+                <option value="notebook">Từ vựng đã lưu</option>
+              </select>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="fcFrontMode">MẶT TRƯỚC</label>
+              <select class="field-select" id="fcFrontMode">
+                <option value="jp">Kana / Chữ Nhật</option>
+                <option value="meaning">Romaji / Nghĩa tiếng Việt</option>
+              </select>
+            </div>
+
+            <hr class="hairline" />
+
+            <div class="toggle-setting-row" id="fcAutoAudioRow" role="button" tabindex="0">
+              <span>Tự động phát âm</span>
+              <span class="tag-pill tag-subtle" id="fcAutoAudioPill">Đã tắt</span>
+            </div>
+
+            <div class="toggle-setting-row" id="fcShuffleBtn" role="button" tabindex="0">
+              <span>Xáo trộn thẻ</span>
+              <span class="tag-pill tag-subtle" id="fcShufflePill">Đã tắt</span>
+            </div>
+
+            <div class="toggle-setting-row" id="fcOnlyUnmasteredBtn" role="button" tabindex="0">
+              <span>Chỉ mục chưa thuộc</span>
+              <span class="tag-pill tag-subtle" id="fcOnlyUnmasteredPill">Đã tắt</span>
+            </div>
+
+            <hr class="hairline" />
+
+            <div style="display:flex; flex-direction:column; gap:8px;">
+              <span class="field-label" id="fcSidebarProgressLabel">00 / 00 THẺ</span>
+              <div class="progress-track">
+                <div class="progress-fill" id="fcProgressBar" style="width: 0%"></div>
+              </div>
+              <p class="screen-desc" style="font-size:12px;" id="fcSidebarCaption">Chọn một nguồn để bắt đầu.</p>
+            </div>
+          </aside>
+
+          <!-- Main Card Column -->
+          <div class="srs-main-column">
+            <!-- Empty State (Node 3:32) -->
+            <div id="fcEmptyState" class="srs-card-shell hidden">
+              <span class="eyebrow-label">PHIÊN ÔN / TRỐNG</span>
+              <div class="srs-empty-inner">
+                <span class="eyebrow-label">SRS / BẮT ĐẦU TỪ MỘT TỪ</span>
+                <h3 class="srs-empty-title">Chưa có thẻ để ôn</h3>
+                <p class="screen-desc">Lưu từ vào sổ tay hoặc chọn chữ từ bài học để tạo phiên ôn đầu tiên.</p>
+                <div class="row-actions" style="margin-top:6px;">
+                  <button class="btn btn-primary btn-md" id="fcPickStarterBtn" type="button">Chọn chữ &amp; từ</button>
+                  <button class="btn btn-outline btn-md" id="fcOpenPublicVocabBtn" type="button">Mở kho từ vựng</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Active Card Stage (Nodes 3:30 & 3:31) -->
+            <div id="fcStage" style="display:flex; flex-direction:column; gap:12px;">
+              <div class="srs-card-shell" id="flashcardEl">
+                <div class="srs-card-header">
+                  <span class="eyebrow-label" id="fcHeaderSideLabel">THẺ 01 / 18 · MẶT TRƯỚC</span>
+                  <span class="tag-pill tag-subtle" id="fcMasteryBadge">Chưa thuộc</span>
+                </div>
+
+                <!-- Mặt trước (Node 3:30) -->
+                <div id="fcFrontView" style="display:flex; flex-direction:column; gap:16px;">
+                  <div class="srs-front-box" id="fcFrontBox">
+                    <span class="eyebrow-label" id="fcFrontCategoryTag">TỪ VỰNG / N5</span>
+                    <div class="srs-front-char" id="fcFrontMain">みず</div>
+                    <span class="eyebrow-label" id="fcFrontSubHint">GỢI NHỚ NGHĨA TRƯỚC KHI LẬT</span>
+                  </div>
+
+                  <div class="srs-front-actions">
+                    <button class="btn btn-outline btn-sm" id="fcSaveNotebookBtn" type="button">Lưu sổ tay</button>
+                    <button class="btn btn-secondary btn-sm" id="fcSpeakSlowBtn" type="button">Nghe 0.75x</button>
+                    <button class="btn btn-outline btn-sm" id="fcSpeakFrontBtn" type="button">Phát âm</button>
+                  </div>
+
+                  <div class="srs-space-hint">
+                    <span class="tag-pill tag-subtle">SPACE</span>
+                    <span>Lật thẻ để xem nghĩa</span>
+                  </div>
+                </div>
+
+                <!-- Mặt sau (Node 3:31) -->
+                <div id="fcBackView" class="hidden" style="display:flex; flex-direction:column; gap:14px;">
+                  <div class="srs-back-grid" id="fcBackGrid">
+                    <div class="srs-word-reveal-box">
+                      <span class="eyebrow-label">KANA / ROMAJI</span>
+                      <div class="srs-reveal-kana" id="fcBackJp">みず</div>
+                      <div class="srs-reveal-romaji" id="fcBackRomaji">mizu</div>
+                      <div class="srs-reveal-meaning" id="fcBackMeaning">nước</div>
+                      <div class="row-actions" style="margin-top:6px;">
+                        <button class="btn btn-outline btn-xs" id="fcBackSaveNbBtn" type="button">Lưu sổ tay</button>
+                        <button class="btn btn-secondary btn-xs" id="fcSpeakBackSlowBtn" type="button">Nghe 0.75x</button>
+                        <button class="btn btn-outline btn-xs" id="fcSpeakBackBtn" type="button">Phát âm</button>
+                      </div>
+                    </div>
+
+                    <div class="srs-companion-stack">
+                      <div class="srs-counterpart-box">
+                        <span class="field-label" id="fcCounterpartLabel">KANJI / NGƯỜI ĐÓNG GÓP</span>
+                        <div class="srs-counterpart-big" id="fcCounterpartMain">水</div>
+                        <span class="screen-desc" style="font-size:13px;" id="fcCounterpartSub">Đóng góp: Hệ thống</span>
+                      </div>
+
+                      <div class="srs-example-box">
+                        <div style="display:flex; justify-content:space-between; align-items:center;">
+                          <span class="grammar-note-title">VÍ DỤ / CHỌN TỪ ĐỂ TRA</span>
+                          <button class="btn btn-ghost btn-xs" id="fcSpeakExampleBtn" type="button">Nghe ví dụ</button>
+                        </div>
+                        <div class="dialogue-inline-tokens" id="fcExampleTokens"></div>
+                        <p class="dialogue-translation" id="fcExampleVi"></p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Ghi chú ngữ pháp mặt sau -->
+              <div class="grammar-note-box hidden" id="fcBackGrammarBox">
+                <p class="grammar-note-title">GHI CHÚ NGỮ PHÁP</p>
+                <p class="grammar-note-text" id="fcBackGrammarText"></p>
+              </div>
+
+              <!-- SRS Response Bar -->
+              <div class="srs-response-bar">
+                <button class="btn btn-outline btn-sm" id="fcPrevBtn" type="button">Trước</button>
+                <button class="btn btn-danger-outline btn-sm" data-srs-grade="0" type="button">Quên (10 phút) [1]</button>
+                <button class="btn btn-solid-warning btn-sm" data-srs-grade="1" type="button">Khó (1 ngày) [2]</button>
+                <button class="btn btn-secondary btn-sm" data-srs-grade="2" type="button">Tốt (3+ ngày) [3]</button>
+                <button class="btn btn-success btn-sm" data-srs-grade="3" type="button">Dễ (4+ ngày) [4]</button>
+                <button class="btn btn-outline btn-sm" id="fcNextBtn" type="button">Tiếp</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- VIEW 2B: TỪ VỰNG ĐÃ LƯU TRONG SỔ TAY (Node 3:33) -->
+        <div id="srsNotebookView" class="hidden" style="display:flex; flex-direction:column; gap:16px;">
+          <div class="filters-grid-3">
+            <div class="field-group">
+              <label class="field-label" for="nbSearchInput">TÌM TRONG SỔ TAY</label>
+              <input class="field-input" type="search" id="nbSearchInput" placeholder="Kana, Kanji, Romaji hoặc nghĩa" />
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="nbStatusFilter">TRẠNG THÁI</label>
+              <select class="field-select" id="nbStatusFilter">
+                <option value="all">Tất cả trạng thái</option>
+                <option value="unmastered">Chưa thuộc</option>
+                <option value="mastered">Đã thuộc</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="nbSortSelect">SẮP XẾP</label>
+              <select class="field-select" id="nbSortSelect">
+                <option value="newest">Mới lưu trước</option>
+                <option value="az">Theo thứ tự Romaji A - Z</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="notebookListContainer" class="vocab-grid-3"></div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 3: BÀI TẬP TƯƠNG TÁC (Nodes 3:34 - 3:38) ==================== -->
+      <section class="tab-panel" id="tab-exercises">
+        <div class="screen-intro">
+          <div class="screen-intro-left">
+            <p class="eyebrow-label">03 / BÀI TẬP TƯƠNG TÁC</p>
+            <h2 class="screen-title" id="exerciseMainTitle">Thiết lập bài tập</h2>
+            <p class="screen-desc" id="exerciseMainDesc">Chọn cách luyện phù hợp với thời gian và bộ từ bạn đang học.</p>
+          </div>
+          <span class="section-index">03 / 06</span>
+        </div>
+
+        <!-- 3A: THIẾT LẬP BÀI TẬP & HOẠT ĐỘNG CỘNG ĐỒNG (Node 3:34) -->
+        <div id="quizSetupView" class="two-col-equal">
+          <div class="surface-card" style="display:flex; flex-direction:column; gap:16px;">
+            <div>
+              <p class="eyebrow-label">PHIÊN LUYỆN / CÁ NHÂN</p>
+              <h3 class="screen-title" style="margin-top:3px;">Tạo phiên luyện</h3>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="quizModeSelect">CHẾ ĐỘ</label>
+              <select class="field-select" id="quizModeSelect">
+                <option value="mc-jp-to-vi">Trắc nghiệm Kana sang nghĩa</option>
+                <option value="mc-vi-to-jp">Trắc nghiệm Nghĩa sang Kana</option>
+                <option value="listening">Nghe chọn đáp án (Hỗ trợ 0.75x)</option>
+                <option value="typing">Nhập đáp án (Gõ Romaji / Nghĩa)</option>
+                <option value="grammar-fill">Điền trợ từ ngữ pháp (Có giải thích)</option>
+                <option value="matching">Ghép cặp từ vựng</option>
+                <option value="mc-kana-pair">Đổi chữ Hiragana và Katakana</option>
+                <option value="mixed">Tổng hợp thông minh</option>
+              </select>
+            </div>
+
+            <div class="field-group">
+              <span class="field-label">SỐ CÂU HỎI</span>
+              <div class="segmented-control" id="quizCountSegmented">
+                <button class="seg-btn" data-qcount="5" type="button">5 câu</button>
+                <button class="seg-btn active" data-qcount="10" type="button">10 câu</button>
+                <button class="seg-btn" data-qcount="15" type="button">15 câu</button>
+                <button class="seg-btn" data-qcount="20" type="button">20 câu</button>
+              </div>
+            </div>
+
+            <div class="field-group">
+              <span class="field-label">THỜI GIAN</span>
+              <div class="segmented-control" id="quizTimerSegmented">
+                <button class="seg-btn active" data-qtimer="0" type="button">Không giới hạn</button>
+                <button class="seg-btn" data-qtimer="15" type="button">15 giây / câu</button>
+                <button class="seg-btn" data-qtimer="30" type="button">30 giây / câu</button>
+              </div>
+            </div>
+
+            <div class="field-group">
+              <span class="field-label">NGUỒN</span>
+              <div class="field-input" style="display:flex; justify-content:space-between; align-items:center;">
+                <span id="quizPoolSummaryInput">0 mục đã chọn</span>
+                <button class="btn btn-ghost btn-xs" id="quizChangeSourceBtn" type="button">Đổi bộ chọn</button>
+              </div>
+            </div>
+
+            <div class="row-actions">
+              <button class="btn btn-primary btn-lg" id="startQuizBtn" type="button">Bắt đầu luyện</button>
+              <button class="btn btn-outline btn-lg" id="startMatchingDirectBtn" type="button">Ghép nhanh</button>
+            </div>
+          </div>
+
+          <div class="surface-card" style="display:flex; flex-direction:column; gap:14px;">
+            <div style="display:flex; align-items:center; justify-content:space-between;">
+              <h3 class="screen-title">Hoạt động cộng đồng</h3>
+              <span class="tag-pill tag-success">TRỰC TIẾP</span>
+            </div>
+
+            <div class="activity-table-head">
+              <span>NGƯỜI HỌC</span>
+              <span>HOẠT ĐỘNG</span>
+              <span>THỜI GIAN</span>
+            </div>
+
+            <div id="publicQuizFeedList"></div>
+          </div>
+        </div>
+
+        <!-- 3B & 3C: LÀM CÂU HỎI TRẮC NGHIỆM / NHẬP ĐÁP ÁN (Nodes 3:35 & 3:36) -->
+        <div id="quizPlayView" class="hidden" style="display:flex; flex-direction:column; gap:16px;">
+          <div class="question-status-strip">
+            <span class="tag-pill tag-secondary" id="quizProgressText">CÂU 01 / 10</span>
+            <span class="tag-pill tag-warning" id="quizTimerBadge">KHÔNG GIỚI HẠN</span>
+            <span class="tag-pill tag-surface" id="quizScoreBadge">ĐIỂM 00</span>
+            <div class="row-actions">
+              <span class="tag-pill tag-surface" id="quizStreakBadge">CHUỖI 00</span>
+              <button class="btn btn-ghost btn-xs" id="quizQuitBtn" type="button">Thoát</button>
+            </div>
+          </div>
+
+          <div class="two-col-equal">
+            <!-- Left Prompt -->
+            <div class="quiz-prompt-card">
+              <span class="eyebrow-label" id="quizQuestionTag">N5 / TỪ VỰNG</span>
+              <div class="quiz-prompt-big" id="quizPromptMain">みず</div>
+              <p class="grammar-note-text" id="quizPromptInstruction">Từ này có nghĩa là gì?</p>
+              <div class="row-actions" id="quizAudioControls">
+                <button class="btn btn-primary btn-sm" id="quizSpeakNormalBtn" type="button">Nghe 1.0x</button>
+                <button class="btn btn-outline btn-sm" id="quizSpeakSlowBtn" type="button">Nghe 0.75x</button>
+              </div>
+            </div>
+
+            <!-- Right Response -->
+            <div class="surface-card" style="display:flex; flex-direction:column; gap:14px;">
+              <!-- Multiple Choice -->
+              <div id="quizMcPanel" style="display:flex; flex-direction:column; gap:12px;">
+                <h3 class="roadmap-card-title">Phương án trả lời</h3>
+                <div id="quizMcChoices" class="quiz-choices-2x2"></div>
+              </div>
+
+              <!-- Typing Input (Node 3:36) -->
+              <div id="quizTypingBox" class="hidden" style="display:flex; flex-direction:column; gap:12px;">
+                <h3 class="roadmap-card-title" id="quizTypingHeading">Gõ đáp án tương ứng</h3>
+                <form id="quizTypingForm" autocomplete="off" style="display:flex; flex-direction:column; gap:12px;">
+                  <div class="field-group">
+                    <label class="field-label" for="quizTypingInput">ĐÁP ÁN</label>
+                    <input class="field-input" type="text" id="quizTypingInput" placeholder="Nhập đáp án..." autocomplete="off" spellcheck="false" />
+                  </div>
+                  <p class="screen-desc" style="font-size:12px;">Nhấn Enter để kiểm tra. Không phân biệt hoa và thường.</p>
+                  <div class="row-actions">
+                    <button type="submit" class="btn btn-primary btn-md">Kiểm tra đáp án</button>
+                    <button type="button" class="btn btn-ghost btn-md" id="quizSkipQuestionBtn">Bỏ qua</button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          </div>
+
+          <!-- Grammar Explanation & Next Actions -->
+          <div id="quizFeedbackBox" class="hidden" style="display:flex; flex-direction:column; gap:14px;">
+            <div class="grammar-note-box">
+              <p class="grammar-note-title" id="quizFeedbackTitle">GHI CHÚ NGỮ PHÁP</p>
+              <strong id="quizFeedbackDetail" style="font-size:16px; font-family:var(--font-jp);"></strong>
+              <p class="grammar-note-text" id="quizGrammarExplanation"></p>
+            </div>
+            <div class="row-actions">
+              <button class="btn btn-primary btn-lg" id="quizNextQuestionBtn" type="button">Câu tiếp theo</button>
+              <button class="btn btn-outline btn-lg" id="quizSaveToNotebookBtn" type="button">Lưu từ vào sổ tay</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3D: GHÉP CẶP TỪ VỰNG (Node 3:37) -->
+        <div id="matchingPlayView" class="hidden" style="display:flex; flex-direction:column; gap:16px;">
+          <div class="surface-card" style="display:flex; flex-direction:column; gap:16px;">
+            <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
+              <span class="tag-pill tag-success" id="matchingPairsLeftText">0 / 6 CẶP ĐÚNG</span>
+              <span class="tag-pill tag-warning" id="matchingMistakesText">LƯỢT NHẦM: 0</span>
+              <span class="tag-pill tag-secondary" id="matchingRoundText">VÒNG 01</span>
+            </div>
+
+            <div class="matching-columns-grid">
+              <div class="matching-stack">
+                <span class="field-label">TỪ TIẾNG NHẬT</span>
+                <div id="matchingLeftCol" class="matching-stack"></div>
+              </div>
+              <div class="matching-stack">
+                <span class="field-label">NGHĨA TIẾNG VIỆT</span>
+                <div id="matchingRightCol" class="matching-stack"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="row-actions">
+            <button class="btn btn-outline btn-md" id="matchingRestartBtn" type="button">Chơi lại</button>
+            <button class="btn btn-ghost btn-md" id="matchingQuitBtn" type="button">Về thiết lập</button>
+          </div>
+        </div>
+
+        <!-- 3E: KẾT QUẢ PHIÊN LUYỆN (Node 3:38) -->
+        <div id="quizResultView" class="hidden" style="display:flex; flex-direction:column; gap:16px;">
+          <div class="surface-card" style="display:flex; flex-direction:column; gap:18px;">
+            <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;">
+              <h3 style="margin:0; font-size:28px; font-weight:800; letter-spacing:-0.02em;" id="resultTitle">Một bước tiến rõ ràng.</h3>
+              <span class="tag-pill tag-primary" id="resultRankPill">HẠNG A</span>
+            </div>
+
+            <div class="result-metrics-3">
+              <div class="result-metric-card">
+                <span class="field-label">ĐÁP ÁN ĐÚNG</span>
+                <span class="result-big-num" style="color:var(--success);" id="resultCorrectCount">10/10</span>
+              </div>
+              <div class="result-metric-card">
+                <span class="field-label">THỜI GIAN</span>
+                <span class="result-big-num" style="color:var(--secondary);" id="resultElapsedText">00:45</span>
+              </div>
+              <div class="result-metric-card">
+                <span class="field-label">KINH NGHIỆM</span>
+                <span class="result-big-num" style="color:var(--primary-ink);" id="resultXpEarnedText">+30 XP</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="surface-card" id="resultMistakesSection" style="display:flex; flex-direction:column; gap:8px;">
+            <h3 class="roadmap-card-title" style="margin-bottom:4px;">Xem lại câu trả lời sai</h3>
+            <div id="resultMistakesList"></div>
+          </div>
+
+          <div class="row-actions">
+            <button class="btn btn-primary btn-lg" id="retryQuizBtn" type="button">Thử lại</button>
+            <button class="btn btn-secondary btn-lg hidden" id="retryWrongQuizBtn" type="button">Luyện câu sai</button>
+            <button class="btn btn-outline btn-lg hidden" id="studyWrongFlashcardBtn" type="button">Ôn bằng Flashcard SRS</button>
+            <button class="btn btn-ghost btn-lg" id="backToQuizSetupBtn" type="button">Đổi chế độ</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 4: LUYỆN 4 KỸ NĂNG (Nodes 3:39 - 3:42) ==================== -->
+      <section class="tab-panel" id="tab-skills">
+        <div class="screen-intro">
+          <div class="screen-intro-left">
+            <p class="eyebrow-label">04 / LUYỆN 4 KỸ NĂNG</p>
+            <h2 class="screen-title" id="skillScreenTitle">Luyện nghe</h2>
+            <p class="screen-desc" id="skillScreenDesc">Phân biệt âm gần nhau qua từ vựng và câu ngắn.</p>
+          </div>
+          <span class="section-index">04 / 06</span>
+        </div>
+
+        <div class="screen-toolbar">
+          <div class="segmented-control" id="fourSkillsNav">
+            <button class="seg-btn active" data-skill-view="listening" type="button">Nghe</button>
+            <button class="seg-btn" data-skill-view="speaking" type="button">Nói</button>
+            <button class="seg-btn" data-skill-view="reading" type="button">Đọc</button>
+            <button class="seg-btn" data-skill-view="writing" type="button">Viết</button>
+          </div>
+          <span class="tag-pill tag-secondary" id="skillBadgeTag">BÀI 01 / N5</span>
+        </div>
+
+        <!-- 4A: LUYỆN NGHE (Node 3:39) -->
+        <div id="skill-listening" style="display:flex; flex-direction:column; gap:16px;">
+          <div class="two-col-equal">
+            <div class="quiz-prompt-card">
+              <span class="eyebrow-label" id="listenItemIndexLabel">NGHE / MỤC 01</span>
+              <div style="font-size:48px; font-weight:800; color:var(--primary-ink); line-height:1.1;">00:03</div>
+              <h3 class="screen-title">Từ nào vừa được phát?</h3>
+              <p class="screen-desc">Nghe ở tốc độ tự nhiên trước, sau đó thử nghe chậm hơn nếu cần.</p>
+              <div class="row-actions" style="margin-top:4px;">
+                <button class="btn btn-primary btn-md" id="skillListenPlay100" type="button">Phát 1.0x</button>
+                <button class="btn btn-outline btn-md" id="skillListenPlay075" type="button">Phát 0.75x</button>
+                <button class="btn btn-ghost btn-md" id="skillListenNextBtn" type="button">Câu khác</button>
+              </div>
+            </div>
+
+            <div class="surface-card" style="display:flex; flex-direction:column; gap:12px;">
+              <h3 class="roadmap-card-title">Chọn từ bạn nghe được</h3>
+              <div id="skillListeningChoices" class="quiz-choices-2x2"></div>
+            </div>
+          </div>
+
+          <div class="grammar-note-box" id="skillListeningFeedback">
+            <p class="grammar-note-title">GHI CHÚ NGỮ PHÁP</p>
+            <p class="grammar-note-text" id="skillListeningNoteText">Bấm phát âm thanh và chọn 1 trong 4 phương án bên phải để xem giải thích chi tiết.</p>
+          </div>
+        </div>
+
+        <!-- 4B: LUYỆN NÓI & THU ÂM (Node 3:40) -->
+        <div id="skill-speaking" class="two-col-equal hidden">
+          <div class="surface-card" style="display:flex; flex-direction:column; gap:10px;">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <span class="eyebrow-label" id="speakingLevelTag">PHÁT ÂM / TỪ MẪU</span>
+              <div class="row-actions">
+                <button class="btn btn-ghost btn-xs" id="prevSpeakingItemBtn" type="button">Trước</button>
+                <button class="btn btn-ghost btn-xs" id="nextSpeakingItemBtn" type="button">Tiếp</button>
+              </div>
+            </div>
+            <div style="font-family:var(--font-jp); font-size:44px; font-weight:700; line-height:1.25;" id="speakingJpText">ありがとう</div>
+            <div class="screen-desc" id="speakingSubMeta">arigatou · cảm ơn</div>
+            <hr class="hairline" style="margin:6px 0;" />
+            <strong style="font-size:14px;">Hướng dẫn cao độ</strong>
+            <div class="mora-pitch-row" id="speakingPitchRow"></div>
+            <div class="row-actions">
+              <button class="btn btn-secondary btn-md" id="speakingPlaySampleBtn" type="button">Nghe mẫu 1.0x</button>
+              <button class="btn btn-outline btn-md" id="speakingPlaySlowBtn" type="button">Nghe mẫu 0.75x</button>
+            </div>
+          </div>
+
+          <div class="surface-card" style="display:flex; flex-direction:column; gap:14px;">
+            <div>
+              <span class="eyebrow-label" id="speakingRecordStatusLabel">BẢN GHI / CHỜ THU ÂM</span>
+              <h3 class="screen-title" style="margin-top:3px;">So khớp âm tiết</h3>
+            </div>
+
+            <div class="form-grid-2">
+              <div class="result-metric-card">
+                <span class="field-label">ĐỘ KHỚP</span>
+                <span class="result-big-num" style="color:var(--success);" id="speakingMatchScoreText">--%</span>
+              </div>
+              <div class="result-metric-card">
+                <span class="field-label">KINH NGHIỆM</span>
+                <span class="result-big-num" style="color:var(--primary-ink);">+8 XP</span>
+              </div>
+            </div>
+
+            <div class="progress-track">
+              <div class="progress-fill fill-success" id="speakingMatchBar" style="width: 0%"></div>
+            </div>
+
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+              <button class="btn btn-outline btn-sm" id="speakingPlayRecordedBtn" type="button" disabled>Nghe bản ghi</button>
+              <audio id="speakingRecordedAudio" class="hidden"></audio>
+              <span class="screen-desc" style="font-size:12px;" id="speakingTranscriptResult">Chưa có bản ghi âm</span>
+            </div>
+
+            <div class="row-actions">
+              <button class="btn btn-primary btn-md" id="speakingRecordBtn" type="button">Ghi âm ngay</button>
+              <button class="btn btn-outline btn-md" id="speakingStopBtn" type="button" disabled>Dừng ghi</button>
+              <button class="btn btn-secondary btn-md" id="markSpeakingDoneBtn" type="button">Hoàn thành (+8 XP)</button>
+            </div>
+
+            <p class="screen-desc" style="font-size:13px;" id="speakingTipText"></p>
+          </div>
+        </div>
+
+        <!-- 4C: LUYỆN ĐỌC & CHẠM TRA TỪ (Node 3:41) -->
+        <div id="skill-reading" class="two-col-equal hidden">
+          <div class="surface-card" style="display:flex; flex-direction:column; gap:12px;">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+              <span class="eyebrow-label">ĐOẠN ĐỌC / HỘI THOẠI</span>
+              <select class="field-select" id="readingLessonSelect" style="width:auto; padding:5px 10px; font-size:12px;"></select>
+            </div>
+            <h3 class="screen-title" id="readingPassageTitle">Bài đọc sơ cấp</h3>
+            <div class="reading-passage-lines" id="readingDialogueBox"></div>
+            <hr class="hairline" />
+            <p class="screen-desc" id="readingFullTranslation"></p>
+            <div class="row-actions">
+              <button class="btn btn-outline btn-sm" id="readingPlayAllNormalBtn" type="button">Nghe đoạn 1.0x</button>
+              <button class="btn btn-outline btn-sm" id="readingPlayAllSlowBtn" type="button">Nghe đoạn 0.75x</button>
+            </div>
+          </div>
+
+          <div class="surface-card" style="display:flex; flex-direction:column; gap:14px;">
+            <span class="eyebrow-label">TỪ ĐANG CHỌN / CHẠM ĐỂ XEM</span>
+            <div style="font-family:var(--font-jp); font-size:44px; font-weight:700; line-height:1.2;" id="readingSelectedJp">ここ</div>
+            <div style="font-size:15px; font-weight:700; color:var(--secondary);" id="readingSelectedMeta">koko · Chỗ này</div>
+            <div class="row-actions">
+              <button class="btn btn-outline btn-xs" id="readingWordPlayBtn" type="button">Nghe 1.0x</button>
+              <button class="btn btn-outline btn-xs" id="readingWordSlowBtn" type="button">Nghe 0.75x</button>
+              <button class="btn btn-secondary btn-xs" id="readingWordSaveNbBtn" type="button">Lưu sổ tay</button>
+            </div>
+
+            <div class="grammar-note-box">
+              <p class="grammar-note-title">GHI CHÚ NGỮ PHÁP</p>
+              <p class="grammar-note-text" id="readingGrammarNoteBox"></p>
+            </div>
+
+            <div class="row-actions">
+              <button class="btn btn-primary btn-md" id="markReadingDoneBtn" type="button">Đã đọc xong</button>
+              <span class="tag-pill tag-secondary">+8 XP</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4D: LUYỆN VIẾT & GÕ KANA (Node 3:42) -->
+        <div id="skill-writing" class="two-col-equal hidden">
+          <div class="surface-card" style="display:flex; flex-direction:column; gap:14px;">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+              <h3 class="screen-title">Luyện viết tay</h3>
+              <div class="segmented-control" id="writingGuideSegmented">
+                <button class="seg-btn seg-btn-compact active" data-guide="show" type="button">Hiện chữ mẫu</button>
+                <button class="seg-btn seg-btn-compact" data-guide="hide" type="button">Ẩn chữ mẫu</button>
+              </div>
+            </div>
+
+            <div class="writing-pad-wrap">
+              <div class="canvas-quadrant-box">
+                <div class="canvas-ghost-char" id="writingGuideChar">あ</div>
+                <canvas id="writingCanvas" width="260" height="260"></canvas>
+              </div>
+
+              <div class="row-actions">
+                <button class="btn btn-ghost btn-sm" id="writingPrevCharBtn" type="button">Trước</button>
+                <button class="btn btn-outline btn-md" id="writingClearCanvasBtn" type="button">Viết lại</button>
+                <button class="btn btn-primary btn-md" id="markWritingDoneBtn" type="button">Kiểm tra nét</button>
+                <button class="btn btn-ghost btn-sm" id="writingNextCharBtn" type="button">Tiếp</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="surface-card" style="display:flex; flex-direction:column; gap:14px;">
+            <div>
+              <span class="eyebrow-label" id="writingTypeEyebrow">BÀI GÕ / HIRAGANA</span>
+              <h3 class="screen-title" style="margin-top:3px;">Gõ chữ tương ứng</h3>
+            </div>
+
+            <div class="srs-word-reveal-box" style="padding:18px;">
+              <span class="eyebrow-label">ROMAJI / NGHĨA</span>
+              <div style="font-size:40px; font-weight:800; color:var(--primary-ink); line-height:1.15;" id="writingDictationPromptText">a</div>
+            </div>
+
+            <form id="writingDictationForm" autocomplete="off" style="display:flex; flex-direction:column; gap:12px;">
+              <div class="field-group">
+                <label class="field-label" for="writingDictationInput">KANA / TỪ TIẾNG NHẬT</label>
+                <input class="field-input" type="text" id="writingDictationInput" placeholder="Gõ chữ Nhật hoặc Romaji..." />
+              </div>
+              <p class="screen-desc" style="font-size:12px;" id="writingDictationFeedback">Gõ bằng bộ nhập tiếng Nhật hoặc nhập Romaji tương ứng để kiểm tra.</p>
+              <div class="row-actions">
+                <button type="submit" class="btn btn-primary btn-md">Kiểm tra</button>
+                <button type="button" class="btn btn-outline btn-md" id="writingNextDictationBtn">Câu tiếp theo</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 5: BẢNG CHỮ & KHO TỪ VỰNG (Nodes 3:43 & 3:44) ==================== -->
+      <section class="tab-panel" id="tab-reference">
+        <div class="screen-intro">
+          <div class="screen-intro-left">
+            <p class="eyebrow-label" id="refEyebrow">05 / KHO TỪ VỰNG</p>
+            <h2 class="screen-title" id="refMainTitle">Từ vựng công khai</h2>
+            <p class="screen-desc" id="refMainDesc">Khám phá cách dùng từ qua ví dụ và đóng góp của người học.</p>
+          </div>
+          <span class="section-index">05 / 06</span>
+        </div>
+
+        <div class="screen-toolbar">
+          <div class="segmented-control" id="refSubTabToggle">
+            <button class="seg-btn active" data-ref-view="vocab" type="button">Từ công khai</button>
+            <button class="seg-btn" data-ref-view="chart" type="button">Bảng Gojūon</button>
+          </div>
+
+          <div id="refToolbarRight">
+            <button class="btn btn-primary btn-md" id="openAddVocabModalBtn" type="button">Thêm từ vựng công khai</button>
+            <div class="segmented-control hidden" id="chartScriptToggle">
+              <button class="seg-btn active" data-chart-script="hiragana" type="button">Hiragana</button>
+              <button class="seg-btn" data-chart-script="katakana" type="button">Katakana</button>
+              <button class="seg-btn" data-chart-script="both" type="button">Song song</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 5A: TỪ VỰNG CÔNG KHAI (Node 3:43) -->
+        <div id="refVocabSection" style="display:flex; flex-direction:column; gap:16px;">
+          <div class="filters-grid-3">
+            <div class="field-group">
+              <label class="field-label" for="vocabSearchInput">TÌM KIẾM</label>
+              <input class="field-input" type="search" id="vocabSearchInput" placeholder="Tìm Kana, Kanji, Romaji hoặc nghĩa" />
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="vocabTopicFilter">CHỦ ĐỀ</label>
+              <select class="field-select" id="vocabTopicFilter">
+                <option value="all">Tất cả chủ đề</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="vocabOriginFilter">NGUỒN</label>
+              <select class="field-select" id="vocabOriginFilter">
+                <option value="all">Tất cả đóng góp</option>
+                <option value="seed">Dữ liệu gốc hệ thống</option>
+                <option value="community">Cộng đồng đóng góp</option>
+                <option value="mine">Từ tôi đóng góp</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="screen-toolbar">
+            <span class="field-label" id="vocabDisplayCounter">HIỂN THỊ 00 / 00 TỪ</span>
+            <div class="row-actions">
+              <button class="btn btn-ghost btn-xs" id="refreshPublicVocabBtn" type="button">Làm mới</button>
+              <button class="btn btn-secondary btn-xs" id="selectFilteredVocabBtn" type="button">Chọn danh sách đang lọc</button>
+            </div>
+          </div>
+
+          <div id="vocabTableContainer" class="vocab-grid-4"></div>
+          <div id="vocabPaginationBar" class="pagination-bar"></div>
+        </div>
+
+        <!-- 5B: BẢNG GOJŪON 3 CỘT (Node 3:44) -->
+        <div id="refChartSection" class="hidden">
+          <div id="kanaChartContainer" class="gojuon-3col-grid"></div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 6: TIẾN ĐỘ & XẾP HẠNG (Node 3:45) ==================== -->
+      <section class="tab-panel" id="tab-motivation">
+        <div class="screen-intro">
+          <div class="screen-intro-left">
+            <p class="eyebrow-label">06 / TIẾN ĐỘ &amp; XẾP HẠNG</p>
+            <h2 class="screen-title">Nhịp học của bạn</h2>
+            <p class="screen-desc">Theo dõi thói quen, đồng bộ dữ liệu và xem tiến bộ của cộng đồng.</p>
+          </div>
+          <span class="section-index">06 / 06</span>
+        </div>
+
+        <div class="two-col-equal">
+          <!-- Card 1: Chuỗi học & Nhắc học -->
+          <div class="surface-card" style="display:flex; flex-direction:column; gap:12px;">
+            <span class="eyebrow-label">CHUỖI HỌC HIỆN TẠI</span>
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:10px;">
+              <span style="font-size:40px; font-weight:800; letter-spacing:-0.03em; line-height:1.1;" id="motCurrentStreak">00 ngày</span>
+              <span class="tag-pill tag-secondary" id="motLongestStreak">KỶ LỤC 00 NGÀY</span>
+            </div>
+
+            <div id="weekActivityBars" class="week-chart-grid"></div>
+
+            <div style="display:flex; align-items:flex-end; gap:10px; flex-wrap:wrap;">
+              <div class="field-group" style="flex:1; min-width:160px;">
+                <label class="field-label" for="reminderTimeInput">GIỜ NHẮC HỌC HÀNG NGÀY</label>
+                <input class="field-input" type="time" id="reminderTimeInput" value="20:30" />
+              </div>
+              <button class="btn btn-outline btn-md" id="saveReminderBtn" type="button">Lưu giờ nhắc</button>
+            </div>
+          </div>
+
+          <!-- Card 2: Học ngoại tuyến (Offline) -->
+          <div class="surface-card" style="display:flex; flex-direction:column; gap:14px;">
+            <div style="display:flex; align-items:center; justify-content:space-between;">
+              <h3 class="screen-title">Học ngoại tuyến</h3>
+              <span class="tag-pill tag-success" id="offlineReadyPill">SẴN SÀNG</span>
+            </div>
+            <p class="screen-desc">Bảng chữ và bộ từ công khai đã lưu đệm. Bạn có thể luyện ngay cả khi mất mạng.</p>
+
+            <div class="form-grid-2">
+              <div class="result-metric-card">
+                <span class="field-label">GÓI DỮ LIỆU</span>
+                <span class="result-big-num" style="color:var(--secondary); font-size:26px;" id="offlinePackSizeText">268 mục</span>
+              </div>
+              <div class="result-metric-card">
+                <span class="field-label">ĐÃ ĐỒNG BỘ</span>
+                <span class="result-big-num" style="font-size:26px;" id="offlineSyncTimeText">--:--</span>
+              </div>
+            </div>
+
+            <div class="progress-track">
+              <div class="progress-fill fill-success" id="offlinePackProgressBar" style="width: 100%"></div>
+            </div>
+
+            <p class="screen-desc" style="font-size:13px;" id="offlineQueueStatusText">Đã tải đủ dữ liệu · Có 0 lượt ôn đang chờ đồng bộ.</p>
+
+            <div class="row-actions">
+              <button class="btn btn-primary btn-md" id="syncOfflineNowBtn" type="button">Đồng bộ ngay</button>
+              <button class="btn btn-outline btn-md" id="downloadOfflinePackBtn" type="button">Cập nhật gói</button>
+              <button class="btn btn-danger-outline btn-md" id="clearOfflinePackBtn" type="button">Xoá gói</button>
+            </div>
+          </div>
+
+          <!-- Card 3: Bộ sưu tập huy hiệu -->
+          <div class="surface-card" style="display:flex; flex-direction:column; gap:14px;">
+            <div style="display:flex; align-items:center; justify-content:space-between;">
+              <h3 class="screen-title">Bộ sưu tập huy hiệu</h3>
+              <span class="tag-pill tag-primary" id="earnedBadgesCountText">0 / 8 ĐÃ MỞ</span>
+            </div>
+            <div id="badgesGridContainer" class="badges-grid-2"></div>
+          </div>
+
+          <!-- Card 4: Top 15 cộng đồng -->
+          <div class="surface-card" style="display:flex; flex-direction:column; gap:12px;">
+            <div style="display:flex; align-items:center; justify-content:space-between;">
+              <h3 class="screen-title">Top 15 cộng đồng</h3>
+              <button class="tag-pill tag-secondary" id="refreshLeaderboardBtn" type="button" style="border:none; cursor:pointer;">TUẦN NÀY</button>
+            </div>
+            <div class="lb-table-head">
+              <span>HẠNG</span>
+              <span>NGƯỜI HỌC</span>
+              <span style="text-align:right;">XP</span>
+            </div>
+            <div id="leaderboardTableContainer"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== EDITION FOOTER ==================== -->
+      <footer class="edition-footer">
+        <hr class="hairline" />
+        <div class="edition-footer-row">
+          <span>NIHONGO / NHẬT NGỮ CỘNG ĐỒNG</span>
+          <span>GHI NHỚ ÍT MỘT, MỖI NGÀY</span>
+        </div>
+      </footer>
+    </main>
+
+    <!-- ==================== MODAL 1: TÀI KHOẢN (Node 3:47) ==================== -->
+    <div class="modal-backdrop hidden" id="authModal">
+      <div class="modal-card" role="dialog" aria-modal="true">
+        <div class="modal-top">
+          <div>
+            <p class="eyebrow-label">NIHONGO / TÀI KHOẢN</p>
+            <h3 class="modal-title" id="authModalTitle">Tài khoản NihonGo</h3>
+          </div>
+          <button class="btn btn-ghost btn-xs" id="closeAuthModalBtn" type="button">Đóng</button>
+        </div>
+        <p class="modal-sub" id="authNoticeText">Đồng bộ sổ tay và giữ tiến độ học trên mọi thiết bị.</p>
+        <hr class="hairline" />
+
+        <div>
+          <div class="segmented-control" id="authModeTabs">
+            <button class="seg-btn active" data-auth-mode="login" type="button">Đăng nhập</button>
+            <button class="seg-btn" data-auth-mode="register" type="button">Đăng ký</button>
+          </div>
+        </div>
+
+        <div class="error-alert-box hidden" id="authErrorBox">
+          <span class="error-alert-title">KHÔNG THỂ THỰC HIỆN</span>
+          <span class="error-alert-msg" id="authErrorText"></span>
+        </div>
+
+        <form id="loginForm" style="display:flex; flex-direction:column; gap:12px;">
+          <div class="field-group">
+            <label class="field-label" for="loginUsername">TÊN ĐĂNG NHẬP</label>
+            <input class="field-input" type="text" id="loginUsername" required autocomplete="username" placeholder="Nhập tên đăng nhập" />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="loginPassword">MẬT KHẨU</label>
+            <input class="field-input" type="password" id="loginPassword" required autocomplete="current-password" placeholder="Nhập mật khẩu" />
+          </div>
+          <div class="row-actions" style="margin-top:4px;">
+            <button type="submit" class="btn btn-primary btn-lg" id="submitLoginBtn">Đăng nhập</button>
+            <button type="button" class="btn btn-ghost btn-md" id="switchToRegInlineBtn">Chưa có tài khoản?</button>
+          </div>
+        </form>
+
+        <form id="registerForm" class="hidden" style="display:flex; flex-direction:column; gap:12px;">
+          <div class="field-group">
+            <label class="field-label" for="regUsername">TÊN ĐĂNG NHẬP (CHỮ, SỐ, GẠCH DƯỚI) *</label>
+            <input class="field-input" type="text" id="regUsername" required autocomplete="username" placeholder="VD: maian_jp" />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="regDisplayName">TÊN HIỂN THỊ CÔNG KHAI *</label>
+            <input class="field-input" type="text" id="regDisplayName" required placeholder="VD: Mai An" />
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="regPassword">MẬT KHẨU (TỐI THIỂU 6 KÝ TỰ) *</label>
+            <input class="field-input" type="password" id="regPassword" required autocomplete="new-password" placeholder="Tối thiểu 6 ký tự" />
+          </div>
+          <div class="row-actions" style="margin-top:4px;">
+            <button type="submit" class="btn btn-primary btn-lg" id="submitRegisterBtn">Tạo tài khoản</button>
+            <button type="button" class="btn btn-ghost btn-md" id="cancelRegisterBtn">Huỷ</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL 2: TRA TỪ NHANH (Node 3:48) ==================== -->
+    <div class="modal-backdrop hidden" id="quickDictModal">
+      <div class="modal-card" role="dialog" aria-modal="true">
+        <div class="modal-top">
+          <div>
+            <p class="eyebrow-label">TỪ ĐIỂN / KẾT QUẢ TỨC THÌ</p>
+            <h3 class="modal-title">Tra từ nhanh</h3>
+          </div>
+          <button class="btn btn-ghost btn-xs" id="closeQuickDictModalBtn" type="button">Đóng</button>
+        </div>
+        <p class="modal-sub">Tìm theo Kana, Kanji, Romaji hoặc nghĩa tiếng Việt.</p>
+
+        <div class="quick-selected-bar hidden" id="quickDictSelectedWordBox">
+          <span class="eyebrow-label">TỪ VỪA CHỌN</span>
+          <span style="font-family:var(--font-jp); font-size:22px; font-weight:700; color:var(--primary-ink);" id="quickDictSelectedText">わたし</span>
+        </div>
+
+        <div class="field-group">
+          <label class="field-label" for="quickDictSearchInput">TÌM TỪ</label>
+          <input class="field-input" type="search" id="quickDictSearchInput" placeholder="Nhập Kana, Kanji, Romaji hoặc tiếng Việt..." autocomplete="off" />
+        </div>
+
+        <span class="field-label" id="quickDictCountLabel">00 KẾT QUẢ</span>
+        <div id="quickDictResultsList" style="display:flex; flex-direction:column; max-height:300px; overflow-y:auto;"></div>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL 3: CHI TIẾT KANA (Node 3:49) ==================== -->
+    <div class="modal-backdrop hidden" id="detailModal">
+      <div class="modal-card" role="dialog" aria-modal="true">
+        <div class="modal-top">
+          <div>
+            <p class="eyebrow-label" id="detailModalTag">HIRAGANA / HÀNG A</p>
+            <h3 class="modal-title">Chi tiết Kana</h3>
+          </div>
+          <button class="btn btn-ghost btn-xs" id="closeDetailModalBtn" type="button">Đóng</button>
+        </div>
+        <p class="modal-sub">Đọc âm, xem chữ tương ứng và luyện với một ví dụ.</p>
+        <div id="detailModalBody" style="display:flex; flex-direction:column; gap:14px;"></div>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL 4: ĐÓNG GÓP TỪ VỰNG CÔNG KHAI (Node 3:50) ==================== -->
+    <div class="modal-backdrop hidden" id="addVocabModal">
+      <div class="modal-card" role="dialog" aria-modal="true">
+        <div class="modal-top">
+          <div>
+            <p class="eyebrow-label">CỘNG ĐỒNG / ĐÓNG GÓP</p>
+            <h3 class="modal-title">Thêm từ vựng công khai</h3>
+          </div>
+          <button class="btn btn-ghost btn-xs" id="closeAddVocabModalBtn" type="button">Đóng</button>
+        </div>
+        <p class="modal-sub">Đóng góp một từ hữu ích. Các trường có dấu * là bắt buộc.</p>
+        <hr class="hairline" />
+
+        <div class="error-alert-box hidden" id="addVocabErrorBox">
+          <span class="error-alert-title">KHÔNG THỂ LƯU</span>
+          <span class="error-alert-msg" id="addVocabErrorText"></span>
+        </div>
+
+        <form id="addVocabForm" style="display:flex; flex-direction:column; gap:12px;">
+          <div class="form-grid-2">
+            <div class="field-group">
+              <label class="field-label" for="newVocabKana">KANA *</label>
+              <input class="field-input" type="text" id="newVocabKana" required placeholder="VD: おちゃ" />
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="newVocabKanji">KANJI</label>
+              <input class="field-input" type="text" id="newVocabKanji" placeholder="VD: お茶" />
+            </div>
+          </div>
+
+          <div class="form-grid-2">
+            <div class="field-group">
+              <label class="field-label" for="newVocabRomaji">ROMAJI *</label>
+              <input class="field-input" type="text" id="newVocabRomaji" required placeholder="VD: ocha" />
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="newVocabTopic">CHỦ ĐỀ</label>
+              <input class="field-input" type="text" id="newVocabTopic" value="Sinh hoạt hằng ngày" placeholder="VD: Ăn uống" />
+            </div>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="newVocabMeaning">NGHĨA *</label>
+            <input class="field-input" type="text" id="newVocabMeaning" required placeholder="VD: trà xanh" />
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="newVocabExample">VÍ DỤ</label>
+            <input class="field-input" type="text" id="newVocabExample" placeholder="VD: お茶を飲みます。" />
+          </div>
+
+          <p class="modal-sub">Tên hiển thị của bạn sẽ xuất hiện ở phần đóng góp.</p>
+
+          <div class="row-actions">
+            <button type="submit" class="btn btn-primary btn-lg" id="submitAddVocabBtn">Gửi đóng góp</button>
+            <button type="button" class="btn btn-ghost btn-md" id="cancelAddVocabBtn">Huỷ</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- ==================== EDITORIAL TOAST CONTAINER (Node 3:51) ==================== -->
+    <div id="toastContainer" class="toast-container"></div>
+  </div>
+
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>

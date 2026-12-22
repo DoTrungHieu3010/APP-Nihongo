@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.flask_secret
+*.db-shm
+*.db-wal
+.venv/
+venv/
+.env
