@@ -139,7 +139,7 @@ def create_app() -> Flask:
         return val
 
     def invalidate_vocab_cache():
-        for k in ("vocab_topics", "vocab_core", "community_stats", "total_vocab_count"):
+        for k in ("all_approved_vocab", "vocab_topics", "vocab_core", "community_stats", "total_vocab_count"):
             _mem_cache.pop(k, None)
 
     @application.after_request
@@ -384,81 +384,87 @@ def create_app() -> Flask:
             "createdAt": row["created_at"],
         }
 
-    def fetch_vocab_topics(conn) -> tuple:
-        cached = cache_get("vocab_topics", 120.0)
+    def fetch_all_approved_vocab_cached(conn) -> dict:
+        """Nạp 1 lần toàn bộ kho từ công khai đã duyệt vào RAM (~3-4MB) để tìm kiếm & phân trang < 3ms."""
+        cached = cache_get("all_approved_vocab", 300.0)
         if cached is not None:
             return cached
+
         rows = conn.execute(
             """
-            SELECT topic, COUNT(*) AS cnt
+            SELECT id, kana, kanji, romaji, meaning, topic, example,
+                   author_id, author_name, is_seed, status, created_at
             FROM public_vocab
             WHERE status = 'approved'
-            GROUP BY topic
+            ORDER BY is_seed ASC, created_at DESC, id ASC
             """
         ).fetchall()
-        total = sum(r["cnt"] for r in rows)
+
+        entries = []
+        by_id = {}
+        topic_counts = {}
+        core_items = []
+        n5_fallback = []
+
+        for r in rows:
+            item = serialize_vocab_row(r)
+            search_blob = (
+                f"{item['kana']} {item['kanji']} {item['romaji']} "
+                f"{item['meaning']} {item['authorName']}"
+            ).lower()
+            entries.append((item, search_blob))
+            by_id[item["id"]] = item
+
+            t = item["topic"]
+            topic_counts[t] = topic_counts.get(t, 0) + 1
+
+            if (not item["isSeed"] or not item["id"].startswith("jlpt_")) and len(core_items) < 120:
+                core_items.append(item)
+            elif item["topic"] == "JLPT N5" and len(n5_fallback) < 40:
+                n5_fallback.append(item)
+
+        if len(core_items) < 100:
+            existing_core = {v["id"] for v in core_items}
+            for v in n5_fallback:
+                if v["id"] not in existing_core:
+                    core_items.append(v)
+
         jlpt_order = ["JLPT N5", "JLPT N4", "JLPT N3", "JLPT N2", "JLPT N1"]
         topics = sorted(
-            [{"topic": r["topic"], "count": r["cnt"]} for r in rows],
+            [{"topic": t, "count": c} for t, c in topic_counts.items()],
             key=lambda x: (
                 0 if x["topic"] in jlpt_order else 1,
                 jlpt_order.index(x["topic"]) if x["topic"] in jlpt_order else 0,
                 x["topic"],
             ),
         )
-        return cache_set("vocab_topics", (topics, total))
+
+        bundle = {
+            "entries": entries,
+            "byId": by_id,
+            "topics": topics,
+            "total": len(entries),
+            "core": core_items,
+        }
+        return cache_set("all_approved_vocab", bundle)
+
+    def fetch_vocab_topics(conn) -> tuple:
+        data = fetch_all_approved_vocab_cached(conn)
+        return data["topics"], data["total"]
 
     def fetch_core_public_vocab(conn, extra_ids=None) -> list:
-        """Trả về bộ từ cốt lõi (~120 từ) + các từ user đang chọn/lưu để /api/bootstrap phản hồi siêu nhanh."""
-        core = cache_get("vocab_core", 120.0)
-        if core is None:
-            rows = conn.execute(
-                """
-                SELECT id, kana, kanji, romaji, meaning, topic, example,
-                       author_id, author_name, is_seed, status, created_at
-                FROM public_vocab
-                WHERE status = 'approved' AND (is_seed = 0 OR id NOT LIKE 'jlpt_%')
-                ORDER BY is_seed ASC, created_at DESC, id ASC
-                LIMIT 120
-                """
-            ).fetchall()
-            core = [serialize_vocab_row(r) for r in rows]
-            if len(core) < 100:
-                extra_n5 = conn.execute(
-                    """
-                    SELECT id, kana, kanji, romaji, meaning, topic, example,
-                           author_id, author_name, is_seed, status, created_at
-                    FROM public_vocab
-                    WHERE status = 'approved' AND topic = 'JLPT N5'
-                    ORDER BY id ASC
-                    LIMIT 40
-                    """
-                ).fetchall()
-                existing_ids = {v["id"] for v in core}
-                for r in extra_n5:
-                    if r["id"] not in existing_ids:
-                        core.append(serialize_vocab_row(r))
-            cache_set("vocab_core", core)
-
+        """Trả về bộ từ cốt lõi (~100 từ) + các từ user đang chọn/lưu từ RAM cache."""
+        data = fetch_all_approved_vocab_cached(conn)
+        result = list(data["core"])
         if not extra_ids:
-            return list(core)
-
-        existing_ids = {v["id"] for v in core}
-        missing = [iid for iid in extra_ids if iid and iid not in existing_ids and not iid.startswith(("hira_", "kata_"))][:300]
-        if not missing:
-            return list(core)
-
-        placeholders = ",".join(["?"] * len(missing))
-        extra_rows = conn.execute(
-            f"""
-            SELECT id, kana, kanji, romaji, meaning, topic, example,
-                   author_id, author_name, is_seed, status, created_at
-            FROM public_vocab
-            WHERE status = 'approved' AND id IN ({placeholders})
-            """,
-            tuple(missing),
-        ).fetchall()
-        return list(core) + [serialize_vocab_row(r) for r in extra_rows]
+            return result
+        existing = {v["id"] for v in result}
+        by_id = data["byId"]
+        for iid in extra_ids:
+            if iid and iid not in existing and iid in by_id:
+                result.append(by_id[iid])
+                existing.add(iid)
+        return result
 
     def fetch_public_vocab(conn) -> list:
         return fetch_core_public_vocab(conn)
@@ -818,7 +824,7 @@ def create_app() -> Flask:
         session.pop("user_id", None)
         return jsonify({"ok": True})
 
-    # ================= PUBLIC VOCABULARY (SERVER-PAGINATED) =================
+    # ================= PUBLIC VOCABULARY (IN-RAM INDEXED PAGINATION) =================
     @application.route("/api/vocab", methods=["GET"])
     def api_list_vocab():
         q = (request.args.get("q") or "").strip().lower()
@@ -830,61 +836,50 @@ def create_app() -> Flask:
         except ValueError:
             page, page_size = 1, 24
 
-        conn = get_connection()
-        try:
-            user = get_current_user(conn) if origin == "mine" else None
-            where_parts = ["status = 'approved'"]
-            params = []
+        # Nếu cache RAM đã sẵn sàng và không cần tra user, không cần mở kết nối DB luôn!
+        cached_vocab = cache_get("all_approved_vocab", 300.0)
+        uid_mine = None
+        if origin == "mine":
+            uid_mine = session.get("user_id")
+            if not uid_mine:
+                return jsonify({"items": [], "publicVocab": [], "total": 0, "page": 1, "pageSize": page_size})
 
-            if topic and topic != "all":
-                where_parts.append("topic = ?")
-                params.append(topic)
-            if origin == "seed":
-                where_parts.append("is_seed = 1")
-            elif origin == "community":
-                where_parts.append("is_seed = 0")
-            elif origin == "mine":
-                if not user:
-                    return jsonify({"items": [], "publicVocab": [], "total": 0, "page": 1, "pageSize": page_size})
-                where_parts.append("author_id = ?")
-                params.append(user["id"])
+        if cached_vocab is None:
+            conn = get_connection()
+            try:
+                cached_vocab = fetch_all_approved_vocab_cached(conn)
+            finally:
+                conn.close()
 
-            if q:
-                like_q = f"%{q}%"
-                where_parts.append(
-                    "(LOWER(kana) LIKE ? OR LOWER(kanji) LIKE ? OR LOWER(romaji) LIKE ? OR LOWER(meaning) LIKE ? OR LOWER(author_name) LIKE ?)"
-                )
-                params.extend([like_q] * 5)
+        filtered = []
+        for item, blob in cached_vocab["entries"]:
+            if topic and topic != "all" and item["topic"] != topic:
+                continue
+            if origin == "seed" and not item["isSeed"]:
+                continue
+            if origin == "community" and item["isSeed"]:
+                continue
+            if origin == "mine" and item["authorId"] != uid_mine:
+                continue
+            if q and q not in blob:
+                continue
+            filtered.append(item)
 
-            where_sql = " AND ".join(where_parts)
-            total = conn.execute(f"SELECT COUNT(*) AS c FROM public_vocab WHERE {where_sql}", tuple(params)).fetchone()["c"]
-            offset = (page - 1) * page_size
-            rows = conn.execute(
-                f"""
-                SELECT id, kana, kanji, romaji, meaning, topic, example,
-                       author_id, author_name, is_seed, status, created_at
-                FROM public_vocab
-                WHERE {where_sql}
-                ORDER BY is_seed ASC, created_at DESC, id ASC
-                LIMIT ? OFFSET ?
-                """,
-                tuple(params + [page_size, offset]),
-            ).fetchall()
-            items = [serialize_vocab_row(r) for r in rows]
-            vocab_topics, total_vocab_count = fetch_vocab_topics(conn)
-            return jsonify(
-                {
-                    "items": items,
-                    "publicVocab": items,
-                    "total": total,
-                    "page": page,
-                    "pageSize": page_size,
-                    "vocabTopics": vocab_topics,
-                    "totalVocabCount": total_vocab_count,
-                }
-            )
-        finally:
-            conn.close()
+        total = len(filtered)
+        start = (page - 1) * page_size
+        items = filtered[start : start + page_size]
+
+        return jsonify(
+            {
+                "items": items,
+                "publicVocab": items,
+                "total": total,
+                "page": page,
+                "pageSize": page_size,
+                "vocabTopics": cached_vocab["topics"],
+                "totalVocabCount": cached_vocab["total"],
+            }
+        )
 
     @application.route("/api/vocab", methods=["POST"])
     @login_required
