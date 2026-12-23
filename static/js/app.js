@@ -568,13 +568,18 @@
 
     const guestBox = document.getElementById('guestAuthBox');
     const userBox = document.getElementById('userAuthBox');
+    const adminLink = document.getElementById('adminNavLink');
     if (state.user) {
       guestBox.classList.add('hidden');
       userBox.classList.remove('hidden');
       document.getElementById('currentUserDisplay').textContent = state.user.displayName;
+      if (adminLink) {
+        adminLink.classList.toggle('hidden', state.user.role !== 'admin');
+      }
     } else {
       guestBox.classList.remove('hidden');
       userBox.classList.add('hidden');
+      if (adminLink) adminLink.classList.add('hidden');
     }
 
     document.getElementById('commVocabCount').textContent = formatNumberVi(state.publicVocab.length);
@@ -773,6 +778,9 @@
 
     state.activeTab = tabName;
     document.querySelectorAll('.subnav-tab').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.tab === tabName);
+    });
+    document.querySelectorAll('.mobile-nav-btn').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.tab === tabName);
     });
     document.querySelectorAll('.tab-panel').forEach((panel) => {
@@ -2640,12 +2648,24 @@
   function renderVocabTab() {
     const select = document.getElementById('vocabTopicFilter');
     const prev = select.value || 'all';
-    const topics = [...new Set(state.publicVocab.map((v) => v.topic))];
-    select.innerHTML = '<option value="all">Tất cả chủ đề</option>';
+    const topicCounts = new Map();
+    state.publicVocab.forEach((v) => {
+      topicCounts.set(v.topic, (topicCounts.get(v.topic) || 0) + 1);
+    });
+    const jlptOrder = ['JLPT N5', 'JLPT N4', 'JLPT N3', 'JLPT N2', 'JLPT N1'];
+    const topics = [...topicCounts.keys()].sort((a, b) => {
+      const ia = jlptOrder.indexOf(a);
+      const ib = jlptOrder.indexOf(b);
+      if (ia !== -1 && ib !== -1) return ia - ib;
+      if (ia !== -1) return -1;
+      if (ib !== -1) return 1;
+      return a.localeCompare(b, 'vi');
+    });
+    select.innerHTML = `<option value="all">Tất cả chủ đề (${formatNumberVi(state.publicVocab.length)})</option>`;
     topics.forEach((t) => {
       const opt = document.createElement('option');
       opt.value = t;
-      opt.textContent = t;
+      opt.textContent = `${t} (${formatNumberVi(topicCounts.get(t) || 0)})`;
       select.appendChild(opt);
     });
     if (topics.includes(prev)) select.value = prev;
@@ -2658,7 +2678,7 @@
     const pageSlice = allFiltered.slice(startIdx, startIdx + state.vocabPageSize);
 
     document.getElementById('vocabDisplayCounter').textContent =
-      `HIỂN THỊ ${pad2(pageSlice.length)} / ${formatNumberVi(allFiltered.length)} TỪ`;
+      `HIỂN THỊ ${pad2(pageSlice.length)} / ${formatNumberVi(allFiltered.length)} TỪ (TRANG ${state.vocabPage}/${totalPages})`;
 
     const container = document.getElementById('vocabTableContainer');
     container.innerHTML = '';
@@ -2672,6 +2692,11 @@
         const canDelete = Boolean(state.user && !item.isSeed && item.authorId === state.user.id);
         const nbEntry = state.notebook.find((n) => n.itemId === item.id);
         const displayJp = item.kanji || item.kana;
+        const levelMatch = /^JLPT\s+(N[1-5])$/i.exec(item.topic || '');
+        const badgeLabel = levelMatch ? levelMatch[1].toUpperCase() : (item.topic || 'Cơ bản');
+        const readingLine = item.kanji && item.kana && item.kanji !== item.kana
+          ? `${item.kana} / ${item.romaji}`
+          : item.romaji;
 
         const card = document.createElement('div');
         card.className = `vocab-card ${isSelected ? 'is-selected' : ''}`;
@@ -2679,9 +2704,9 @@
         card.innerHTML = `
           <div class="vocab-card-head">
             <span class="vocab-card-jp">${escapeHtml(displayJp)}</span>
-            <span class="tag-pill tag-secondary">N5</span>
+            <span class="tag-pill tag-secondary">${escapeHtml(badgeLabel)}</span>
           </div>
-          <span class="vocab-card-romaji">${escapeHtml(item.romaji)}</span>
+          <span class="vocab-card-romaji">${escapeHtml(readingLine)}</span>
           <span class="vocab-card-meaning">${escapeHtml(item.meaning)}</span>
           <hr class="hairline" />
           <span class="vocab-card-contrib">Đóng góp: ${escapeHtml(item.authorName || 'Hệ thống')}</span>
@@ -2737,11 +2762,38 @@
       });
     }
 
-    // Pagination bar matched to Figma Node 3:43
+    // Pagination bar matched to Figma Node 3:43 (supports large JLPT N5-N1 datasets)
     const pagBar = document.getElementById('vocabPaginationBar');
     pagBar.innerHTML = '';
     if (totalPages > 1) {
-      for (let p = 1; p <= Math.min(totalPages, 6); p++) {
+      if (state.vocabPage > 1) {
+        const prevBtn = document.createElement('button');
+        prevBtn.type = 'button';
+        prevBtn.className = 'btn btn-ghost btn-sm';
+        prevBtn.textContent = 'Trang trước';
+        prevBtn.addEventListener('click', () => {
+          state.vocabPage -= 1;
+          renderVocabTab();
+        });
+        pagBar.appendChild(prevBtn);
+      }
+
+      const pages = new Set([1, totalPages, state.vocabPage]);
+      for (let d = -2; d <= 2; d++) {
+        const cand = state.vocabPage + d;
+        if (cand >= 1 && cand <= totalPages) pages.add(cand);
+      }
+      const sortedPages = [...pages].sort((a, b) => a - b);
+
+      let lastP = 0;
+      sortedPages.forEach((p) => {
+        if (lastP && p - lastP > 1) {
+          const dots = document.createElement('span');
+          dots.className = 'field-label';
+          dots.style.padding = '0 4px';
+          dots.textContent = '...';
+          pagBar.appendChild(dots);
+        }
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = `btn ${p === state.vocabPage ? 'btn-secondary' : 'btn-outline'} btn-sm`;
@@ -2751,7 +2803,9 @@
           renderVocabTab();
         });
         pagBar.appendChild(btn);
-      }
+        lastP = p;
+      });
+
       if (state.vocabPage < totalPages) {
         const nextBtn = document.createElement('button');
         nextBtn.type = 'button';
@@ -2832,15 +2886,17 @@
               const isSel = item && state.selectedIds.has(item.id);
               const isMas = item && state.masteredIds.has(item.id);
               pill.className = `gojuon-pill ${isSel ? 'is-selected' : isMas ? 'is-mastered' : ''}`;
-              pill.textContent =
+              pill.innerHTML =
                 state.chartScript === 'both'
-                  ? `${charObj.hira}/${charObj.kata}`
-                  : state.chartScript === 'katakana'
-                  ? charObj.kata
-                  : charObj.hira;
+                  ? `<span class="gojuon-pill-char">${escapeHtml(charObj.hira)}/${escapeHtml(charObj.kata)}</span><span class="gojuon-pill-romaji">${escapeHtml(charObj.romaji)}</span>`
+                  : `<span class="gojuon-pill-char">${escapeHtml(state.chartScript === 'katakana' ? charObj.kata : charObj.hira)}</span><span class="gojuon-pill-romaji">${escapeHtml(charObj.romaji)}</span>`;
               pill.addEventListener('click', () => {
                 speakJapanese(charObj.hira);
-                if (item) openKanaDetailModal(item, charObj);
+                if (item) {
+                  state.activeKanaItem = item;
+                  state.activeKanaCharObj = charObj;
+                  updateSelectedKanaPanel(item, charObj);
+                }
               });
             }
             rowEl.appendChild(pill);
@@ -2884,6 +2940,52 @@
 
       wrapper.appendChild(card);
     });
+
+    const defaultItem =
+      state.activeKanaItem && state.activeKanaItem.script === targetScript
+        ? state.activeKanaItem
+        : state.kanaItems.find((i) => i.script === targetScript && i.romaji === 'shi') ||
+          state.kanaItems.find((i) => i.script === targetScript);
+    if (defaultItem) {
+      state.activeKanaItem = defaultItem;
+      updateSelectedKanaPanel(defaultItem, state.activeKanaCharObj || null);
+    }
+  }
+
+  function updateSelectedKanaPanel(item, charObj = null) {
+    const panel = document.getElementById('kanaSelectedPanel');
+    if (!panel || !item) return;
+    const isMas = state.masteredIds.has(item.id);
+    const scriptTitle = item.script === 'katakana' ? 'Katakana' : 'Hiragana';
+    const rowTitle = (item.groupLabel || '').replace(/\s*\(.*?\)/g, '').toUpperCase();
+
+    document.getElementById('selKanaEyebrow').textContent = `CHỮ ĐANG XEM / ${rowTitle || 'GOJŪON'}`;
+    document.getElementById('selKanaChar').textContent =
+      state.chartScript === 'both' ? `${item.char} / ${item.pairChar}` : item.char;
+    document.getElementById('selKanaReading').textContent = `${item.romaji} · ${scriptTitle}`;
+    document.getElementById('selKanaExample').textContent = item.exampleJp
+      ? `Dùng trong ${item.exampleJp} (${item.exampleRomaji}), nghĩa là "${item.exampleVi}".`
+      : 'Chọn một chữ trong bảng để xem âm đọc và ví dụ.';
+
+    const masterBtn = document.getElementById('selKanaMasterBtn');
+    if (masterBtn) {
+      masterBtn.textContent = isMas ? 'Đã thuộc' : 'Đánh dấu thuộc';
+      masterBtn.className = `btn ${isMas ? 'btn-secondary' : 'btn-outline'} btn-sm`;
+      masterBtn.onclick = () => {
+        if (state.masteredIds.has(item.id)) state.masteredIds.delete(item.id);
+        else state.masteredIds.add(item.id);
+        persistMastered();
+        updateGlobalIndicators();
+        renderKanaChart();
+        updateSelectedKanaPanel(item, charObj);
+      };
+    }
+    const playBtn = document.getElementById('selKanaPlayBtn');
+    if (playBtn) playBtn.onclick = () => speakJapanese(item.char, 1.0);
+    const slowBtn = document.getElementById('selKanaSlowBtn');
+    if (slowBtn) slowBtn.onclick = () => speakJapanese(item.char, 0.75);
+    const detailBtn = document.getElementById('selKanaDetailBtn');
+    if (detailBtn) detailBtn.onclick = () => openKanaDetailModal(item, charObj);
   }
 
   // Modal 3: Kana Detail (Node 3:49)
@@ -3082,6 +3184,9 @@
     document.getElementById('brandHome').addEventListener('click', () => switchTab('lessons'));
 
     document.querySelectorAll('.subnav-tab').forEach((btn) => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+    document.querySelectorAll('.mobile-nav-btn').forEach((btn) => {
       btn.addEventListener('click', () => switchTab(btn.dataset.tab));
     });
 
@@ -3527,11 +3632,20 @@
     });
     document.getElementById('selectFilteredVocabBtn').addEventListener('click', () => {
       const filtered = getFilteredVocab();
-      const allAlready = filtered.length > 0 && filtered.every((v) => state.selectedIds.has(v.id));
-      filtered.forEach((v) => (allAlready ? state.selectedIds.delete(v.id) : state.selectedIds.add(v.id)));
+      const targetList = filtered.length > 200
+        ? filtered.slice((state.vocabPage - 1) * state.vocabPageSize, state.vocabPage * state.vocabPageSize)
+        : filtered;
+      const allAlready = targetList.length > 0 && targetList.every((v) => state.selectedIds.has(v.id));
+      targetList.forEach((v) => (allAlready ? state.selectedIds.delete(v.id) : state.selectedIds.add(v.id)));
       persistSelected();
       updateGlobalIndicators();
       renderVocabTab();
+      if (filtered.length > 200) {
+        showToast(
+          `${allAlready ? 'Đã bỏ chọn' : 'Đã chọn'} ${targetList.length} từ trong trang hiện tại (lọc ít hơn 200 từ để chọn cả danh sách).`,
+          { eyebrow: 'CHỌN TỪ VỰNG' }
+        );
+      }
     });
 
     // Tab 6: Motivation, Reminder, Offline
@@ -3674,8 +3788,10 @@
       };
       try {
         const res = await apiFetch('/api/vocab', { method: 'POST', body: JSON.stringify(payload) });
-        state.publicVocab.unshift(res.item);
-        state.selectedIds.add(res.item.id);
+        if (!res.pendingReview) {
+          state.publicVocab.unshift(res.item);
+          state.selectedIds.add(res.item.id);
+        }
         applyUserBundle(res);
         handleNewBadgesNotification(res.newBadges);
         persistSelected();
@@ -3684,9 +3800,15 @@
         addVocabModal.classList.add('hidden');
         state.vocabPage = 1;
         renderVocabTab();
-        showToast(`Từ "${res.item.kanji || res.item.kana}" đã hiển thị trong kho từ công khai (+15 XP).`, {
-          eyebrow: 'ĐÃ LƯU ĐÓNG GÓP'
-        });
+        if (res.pendingReview) {
+          showToast(`Từ "${res.item.kanji || res.item.kana}" đã gửi vào hàng đợi duyệt của quản trị viên (+15 XP).`, {
+            eyebrow: 'CHỜ KIỂM DUYỆT'
+          });
+        } else {
+          showToast(`Từ "${res.item.kanji || res.item.kana}" đã hiển thị trong kho từ công khai (+15 XP).`, {
+            eyebrow: 'ĐÃ LƯU ĐÓNG GÓP'
+          });
+        }
       } catch (err) {
         document.getElementById('addVocabErrorText').textContent = err.message;
         document.getElementById('addVocabErrorBox').classList.remove('hidden');

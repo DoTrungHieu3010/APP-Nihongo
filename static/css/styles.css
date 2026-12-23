@@ -4,79 +4,79 @@
    ========================================================================== */
 
 :root {
-  --bg: #f6f5f2;
+  --bg: #f9f7f2;
   --surface: #ffffff;
-  --subtle: #eeece6;
-  --text: #191b22;
-  --muted: #5f6475;
-  --border: #dedbd2;
-  --shadow: rgba(25, 27, 34, 0.055);
-  --shadow-lg: rgba(25, 27, 34, 0.14);
+  --subtle: #f2efe9;
+  --text: #181a20;
+  --muted: #636878;
+  --border: #e5e0d8;
+  --shadow: rgba(24, 26, 32, 0.055);
+  --shadow-lg: rgba(24, 26, 32, 0.14);
 
-  --primary: #c82d4c;
-  --primary-hover: #b22441;
-  --primary-ink: #ab2440;
-  --primary-soft: #fcecef;
+  --primary: #b83227;
+  --primary-hover: #9f2920;
+  --primary-ink: #b83227;
+  --primary-soft: #fdf1ef;
   --on-primary: #ffffff;
 
-  --secondary: #244775;
-  --secondary-soft: #e8eef7;
+  --secondary: #2c4a7c;
+  --secondary-soft: #eef3fb;
 
-  --success: #167c52;
-  --success-soft: #e8f5ee;
+  --success: #1e7e5a;
+  --success-soft: #eaf5ef;
   --on-success: #ffffff;
 
-  --warning: #b56c12;
+  --warning: #9a5b13;
   --warning-ink: #86500c;
-  --warning-soft: #fff2df;
+  --warning-soft: #fdf5e6;
   --solid-warning: #f4be72;
-  --on-warning: #191b22;
+  --on-warning: #181a20;
 
-  --danger: #c92a2a;
-  --danger-soft: #fdeeee;
+  --danger: #b83227;
+  --danger-soft: #fdf1ef;
 
   --radius-xs: 6px;
   --radius-sm: 8px;
   --radius-seg: 10px;
   --radius-md: 12px;
   --radius-header: 14px;
-  --radius-lg: 18px;
+  --radius-lg: 16px;
 
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --font-jp: 'Noto Sans JP', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', 'Meiryo', sans-serif;
 }
 
 [data-theme="dark"] {
-  --bg: #111319;
-  --surface: #191c25;
-  --subtle: #222633;
-  --text: #f2f3f7;
-  --muted: #9aa1b5;
-  --border: #2c3142;
-  --shadow: rgba(0, 0, 0, 0.32);
-  --shadow-lg: rgba(0, 0, 0, 0.55);
+  --bg: #0f1116;
+  --surface: #171a22;
+  --subtle: #1f2430;
+  --text: #f3f4f8;
+  --muted: #9ba2b4;
+  --border: #2a2f3d;
+  --shadow: rgba(0, 0, 0, 0.34);
+  --shadow-lg: rgba(0, 0, 0, 0.58);
 
-  --primary: #eb4b6b;
-  --primary-hover: #f46480;
-  --primary-ink: #ff839a;
-  --primary-soft: rgba(235, 75, 107, 0.16);
-  --on-primary: #111319;
+  --primary: #e05246;
+  --primary-hover: #ec655a;
+  --primary-ink: #ff867c;
+  --primary-soft: rgba(224, 82, 70, 0.16);
+  --on-primary: #ffffff;
 
-  --secondary: #6897df;
-  --secondary-soft: rgba(104, 151, 223, 0.16);
+  --secondary: #7ea6e0;
+  --secondary-soft: rgba(126, 166, 224, 0.16);
 
-  --success: #2cb67d;
-  --success-soft: rgba(44, 182, 125, 0.16);
-  --on-success: #111319;
+  --success: #34b882;
+  --success-soft: rgba(52, 184, 130, 0.16);
+  --on-success: #0f1116;
 
-  --warning: #eea036;
+  --warning: #e6a23c;
   --warning-ink: #f7be6d;
-  --warning-soft: rgba(238, 160, 54, 0.16);
+  --warning-soft: rgba(230, 162, 60, 0.16);
   --solid-warning: #e5a246;
-  --on-warning: #111319;
+  --on-warning: #0f1116;
 
-  --danger: #f05656;
-  --danger-soft: rgba(240, 86, 86, 0.16);
+  --danger: #f06055;
+  --danger-soft: rgba(240, 96, 85, 0.16);
 }
 
 *,
@@ -2036,5 +2036,135 @@ body {
 
   .hero-display-title {
     font-size: 38px;
+  }
+}
+
+/* ==================== GOJŪON 2-COL SPLIT & SELECTED KANA PANEL (Figma Node 9:6931) ==================== */
+.gojuon-split-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 16px;
+  align-items: start;
+}
+
+.gojuon-tables-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.gojuon-pill {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 52px;
+  padding: 5px 6px;
+  border-radius: 12px;
+  gap: 1px;
+}
+
+.gojuon-pill-char {
+  font-family: var(--font-jp);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.gojuon-pill-romaji {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--muted);
+  line-height: 1.2;
+}
+
+.gojuon-selected-panel {
+  position: sticky;
+  top: 20px;
+  background: var(--primary-soft);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.gojuon-selected-char {
+  font-family: var(--font-jp);
+  font-size: 64px;
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.04em;
+  color: var(--primary-ink);
+}
+
+.gojuon-selected-reading {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+/* ==================== MOBILE BOTTOM NAV (NihonGo Responsive) ==================== */
+.mobile-bottom-nav {
+  display: none;
+}
+
+@media (max-width: 960px) {
+  .gojuon-split-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .gojuon-selected-panel {
+    position: static;
+    order: -1;
+  }
+}
+
+@media (max-width: 768px) {
+  body {
+    padding-bottom: 66px;
+  }
+
+  .subnav-row {
+    display: none;
+  }
+
+  .mobile-bottom-nav {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 90;
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    padding: 6px 4px;
+    gap: 2px;
+  }
+
+  .mobile-nav-btn {
+    appearance: none;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-family: var(--font-sans);
+    font-size: 11px;
+    font-weight: 600;
+    padding: 8px 2px;
+    border-radius: 8px;
+    cursor: pointer;
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .mobile-nav-btn.active {
+    background: var(--primary-soft);
+    color: var(--primary-ink);
+    font-weight: 700;
   }
 }

@@ -41,6 +41,7 @@
           </div>
 
           <div id="userAuthBox" class="auth-actions hidden">
+            <a class="btn btn-secondary btn-xs hidden" id="adminNavLink" href="/admin">Quản trị</a>
             <span class="tag-pill tag-secondary" id="currentUserDisplay">Thành viên</span>
             <button class="btn btn-ghost btn-xs" id="logoutBtn" type="button">Đăng xuất</button>
           </div>
@@ -890,9 +891,23 @@
           <div id="vocabPaginationBar" class="pagination-bar"></div>
         </div>
 
-        <!-- 5B: BẢNG GOJŪON 3 CỘT (Node 3:44) -->
+        <!-- 5B: BẢNG GOJŪON 2 CỘT + CHI TIẾT KANA (Figma Node 9:6931) -->
         <div id="refChartSection" class="hidden">
-          <div id="kanaChartContainer" class="gojuon-3col-grid"></div>
+          <div class="gojuon-split-layout">
+            <div id="kanaChartContainer" class="gojuon-tables-stack"></div>
+            <aside id="kanaSelectedPanel" class="gojuon-selected-panel">
+              <p class="eyebrow-label" id="selKanaEyebrow">CHỮ ĐANG XEM / HÀNG A</p>
+              <div class="gojuon-selected-char" id="selKanaChar">あ</div>
+              <p class="gojuon-selected-reading" id="selKanaReading">a · Hiragana</p>
+              <p class="screen-desc" id="selKanaExample">Chọn một chữ trong bảng để xem âm đọc và ví dụ.</p>
+              <div class="row-actions" style="flex-wrap:wrap; margin-top:4px;">
+                <button class="btn btn-outline btn-sm" id="selKanaPlayBtn" type="button">Nghe</button>
+                <button class="btn btn-outline btn-sm" id="selKanaSlowBtn" type="button">0.75x</button>
+                <button class="btn btn-outline btn-sm" id="selKanaMasterBtn" type="button">Đánh dấu thuộc</button>
+                <button class="btn btn-outline btn-sm" id="selKanaDetailBtn" type="button">Chi tiết Kana</button>
+              </div>
+            </aside>
+          </div>
         </div>
       </section>
 
@@ -993,6 +1008,16 @@
         </div>
       </footer>
     </main>
+
+    <!-- ==================== MOBILE BOTTOM NAV (NihonGo Responsive) ==================== -->
+    <nav class="mobile-bottom-nav" id="mobileBottomNav" aria-label="Điều hướng di động">
+      <button class="mobile-nav-btn active" data-tab="lessons" type="button">Bài học</button>
+      <button class="mobile-nav-btn" data-tab="flashcard" type="button">SRS</button>
+      <button class="mobile-nav-btn" data-tab="exercises" type="button">Bài tập</button>
+      <button class="mobile-nav-btn" data-tab="skills" type="button">Kỹ năng</button>
+      <button class="mobile-nav-btn" data-tab="reference" type="button">Kho từ</button>
+      <button class="mobile-nav-btn" data-tab="motivation" type="button">Tiến độ</button>
+    </nav>
 
     <!-- ==================== MODAL 1: TÀI KHOẢN (Node 3:47) ==================== -->
     <div class="modal-backdrop hidden" id="authModal">

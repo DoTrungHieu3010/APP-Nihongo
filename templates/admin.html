@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NihonGo Admin — Không gian quản trị</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css') }}" />
+</head>
+<body>
+  <!-- ==================== TOPBAR (Figma Node 15:3357) ==================== -->
+  <header class="admin-topbar">
+    <div class="admin-topbar-inner">
+      <div class="admin-brand-group">
+        <a class="admin-wordmark" href="/admin">NihonGo Admin</a>
+        <span class="pill pill-success" id="topbarDbBadge">Đang kết nối...</span>
+      </div>
+
+      <div class="admin-search-wrap">
+        <input class="field-input" type="search" id="globalAdminSearch" placeholder="Tìm từ vựng, người dùng..." />
+      </div>
+
+      <div class="admin-topbar-actions">
+        <a class="btn btn-ghost btn-sm" href="/">Về trang học</a>
+        <button class="btn btn-outline btn-sm" id="adminThemeBtn" type="button">Tối</button>
+        <button class="btn btn-ghost btn-sm hidden" id="adminLogoutBtn" type="button">Đăng xuất</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== INLINE ADMIN LOGIN GATE ==================== -->
+  <section class="admin-login-gate hidden" id="adminLoginGate">
+    <div class="admin-login-card">
+      <div>
+        <p class="eyebrow">KHÔNG GIAN QUẢN TRỊ</p>
+        <h1 class="page-title" style="font-size:28px;">Đăng nhập Admin</h1>
+        <p class="page-desc">Sử dụng tài khoản có quyền Quản trị viên để truy cập bảng điều hành.</p>
+      </div>
+
+      <div class="error-box hidden" id="adminLoginError"></div>
+
+      <form id="adminLoginForm" style="display:flex; flex-direction:column; gap:12px;">
+        <div>
+          <label class="field-label" for="adminLoginUser">TÊN ĐĂNG NHẬP</label>
+          <input class="field-input" type="text" id="adminLoginUser" required autocomplete="username" placeholder="admin" />
+        </div>
+        <div>
+          <label class="field-label" for="adminLoginPass">MẬT KHẨU</label>
+          <input class="field-input" type="password" id="adminLoginPass" required autocomplete="current-password" placeholder="Nhập mật khẩu quản trị" />
+        </div>
+        <button class="btn btn-primary btn-md" type="submit">Đăng nhập vào Quản trị</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- ==================== ADMIN WORKSPACE ==================== -->
+  <div class="admin-shell hidden" id="adminWorkspace">
+    <!-- SIDEBAR (Figma Node 15:3452) -->
+    <aside class="admin-sidebar" id="adminSidebar">
+      <div class="sidebar-nav-group">
+        <p class="sidebar-caption">TRANG QUẢN TRỊ</p>
+        <button class="sidebar-btn active" data-section="overview" type="button">Tổng quan</button>
+        <button class="sidebar-btn" data-section="vocab" type="button">
+          <span>Từ vựng</span>
+          <span class="pill pill-danger hidden" id="sidebarPendingBadge">0</span>
+        </button>
+        <button class="sidebar-btn" data-section="lessons" type="button">Bài học &amp; SRS</button>
+        <button class="sidebar-btn" data-section="users" type="button">Người dùng</button>
+        <hr class="sidebar-divider" />
+        <button class="sidebar-btn" data-section="reports" type="button">
+          <span>Báo cáo &amp; Vi phạm</span>
+          <span class="pill pill-warning hidden" id="sidebarReportBadge">0</span>
+        </button>
+        <button class="sidebar-btn" data-section="system" type="button">Hệ thống &amp; Dữ liệu</button>
+      </div>
+
+      <div>
+        <hr class="sidebar-divider" />
+        <button class="btn btn-ghost btn-sm" id="collapseSidebarBtn" type="button">Thu gọn</button>
+      </div>
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <main class="admin-main">
+      <!-- ==================== 01: TỔNG QUAN (Node 15:3301) ==================== -->
+      <section class="admin-panel active" id="panel-overview">
+        <div class="page-header-row">
+          <div>
+            <p class="eyebrow">01 / BẢNG ĐIỀU HÀNH</p>
+            <h1 class="page-title">Tổng quan</h1>
+            <p class="page-desc">Theo dõi hoạt động học tập và các mục cần xử lý.</p>
+          </div>
+          <span class="eyebrow-muted">KHÔNG GIAN QUẢN TRỊ</span>
+        </div>
+
+        <div class="toolbar-row">
+          <span class="eyebrow-muted">ẢNH CHỤP HOẠT ĐỘNG</span>
+          <span class="pill pill-secondary" id="overviewDateRange">7 ngày gần nhất</span>
+        </div>
+
+        <div class="kpi-grid-4">
+          <div class="kpi-card">
+            <span class="eyebrow-muted">TỔNG THÀNH VIÊN</span>
+            <span class="kpi-value" id="kpiTotalUsers">0</span>
+            <span class="kpi-sub" id="kpiNewUsers">0 thành viên mới tuần này</span>
+          </div>
+          <div class="kpi-card">
+            <span class="eyebrow-muted">TỪ VỰNG CÔNG KHAI</span>
+            <span class="kpi-value" id="kpiApprovedVocab">0</span>
+            <span class="kpi-sub" id="kpiApproved7d">0 từ duyệt tuần này</span>
+          </div>
+          <div class="kpi-card is-alert">
+            <span class="eyebrow">CHỜ DUYỆT</span>
+            <span class="kpi-value" id="kpiPendingVocab">0</span>
+            <span class="kpi-sub" id="kpiPendingToday">0 mục gửi hôm nay</span>
+          </div>
+          <div class="kpi-card">
+            <span class="eyebrow-muted">LƯỢT HỌC HÔM NAY</span>
+            <span class="kpi-value" id="kpiTodaySessions">0</span>
+            <span class="kpi-sub" id="kpiTodayTime">Cập nhật trực tiếp</span>
+          </div>
+        </div>
+
+        <div class="overview-split">
+          <div class="surface-card">
+            <div class="card-head">
+              <strong style="font-size:17px;">Lượt học 7 ngày</strong>
+              <span class="eyebrow-muted">LƯỢT</span>
+            </div>
+            <div class="chart-7d" id="overviewChart7d"></div>
+            <p class="kpi-sub" style="margin:12px 0 0;">Mỗi lượt tương ứng một phiên học hoặc bài kiểm tra đã hoàn thành.</p>
+          </div>
+
+          <div class="surface-card">
+            <div class="card-head" style="margin-bottom:6px;">
+              <strong style="font-size:17px;">Nhật ký gần đây</strong>
+              <span class="eyebrow-muted" id="overviewLogDate">HÔM NAY</span>
+            </div>
+            <div class="log-list" id="overviewRecentLogs"></div>
+          </div>
+        </div>
+
+        <div class="soft-banner">
+          <div>
+            <strong style="font-size:15px;">Ưu tiên hôm nay</strong>
+            <p class="page-desc" style="margin:2px 0 0;" id="overviewPriorityText">0 từ đang chờ duyệt.</p>
+          </div>
+          <button class="btn btn-outline btn-sm" id="openPendingQueueBtn" type="button">Mở hàng đợi</button>
+        </div>
+      </section>
+
+      <!-- ==================== 02: DUYỆT TỪ VỰNG (Node 15:3303) ==================== -->
+      <section class="admin-panel" id="panel-vocab">
+        <div class="page-header-row">
+          <div>
+            <p class="eyebrow">02 / KIỂM DUYỆT</p>
+            <h1 class="page-title">Duyệt từ vựng</h1>
+            <p class="page-desc">Xem lại từ do cộng đồng gửi trước khi công khai.</p>
+          </div>
+          <span class="eyebrow-muted">KHÔNG GIAN QUẢN TRỊ</span>
+        </div>
+
+        <div class="toolbar-row">
+          <div style="flex:1; max-width:380px;">
+            <input class="field-input" type="search" id="vocabModSearch" placeholder="Tìm Kana, Kanji, Romaji hoặc người gửi" />
+          </div>
+          <div class="segmented" id="vocabStatusTabs">
+            <button class="seg-btn active" data-vstatus="pending" type="button">Chờ duyệt</button>
+            <button class="seg-btn" data-vstatus="approved" type="button">Đã duyệt</button>
+            <button class="seg-btn" data-vstatus="hidden" type="button">Bị ẩn</button>
+          </div>
+        </div>
+
+        <div class="bulk-bar hidden" id="vocabBulkBar">
+          <strong style="color:var(--primary-text);" id="vocabBulkCountText">Đã chọn 0 từ</strong>
+          <div class="row-actions">
+            <button class="btn btn-ghost btn-sm" id="vocabBulkClearBtn" type="button">Bỏ chọn</button>
+            <button class="btn btn-primary btn-sm" id="vocabBulkApproveBtn" type="button">Duyệt đã chọn</button>
+          </div>
+        </div>
+
+        <div class="table-card">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th>CHỌN</th>
+                <th>KANA</th>
+                <th>KANJI</th>
+                <th>ROMAJI</th>
+                <th>CHỦ ĐỀ</th>
+                <th>NGƯỜI GỬI</th>
+                <th>TRẠNG THÁI</th>
+                <th>THAO TÁC</th>
+              </tr>
+            </thead>
+            <tbody id="adminVocabTableBody"></tbody>
+          </table>
+          <div class="table-footer">
+            <span id="adminVocabFooterText">Hiển thị 0 / 0 từ</span>
+            <div class="row-actions">
+              <button class="btn btn-outline btn-sm" id="adminVocabPrevBtn" type="button">Trang trước</button>
+              <button class="btn btn-outline btn-sm" id="adminVocabNextBtn" type="button">Trang sau</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== 03: LỘ TRÌNH & SRS (Node 15:3305) ==================== -->
+      <section class="admin-panel" id="panel-lessons">
+        <div class="page-header-row">
+          <div>
+            <p class="eyebrow">03 / NỘI DUNG HỌC</p>
+            <h1 class="page-title">Lộ trình &amp; SRS</h1>
+            <p class="page-desc">Quản lý bài học theo cấp độ và bộ thẻ ôn tập.</p>
+          </div>
+          <span class="eyebrow-muted">KHÔNG GIAN QUẢN TRỊ</span>
+        </div>
+
+        <div class="toolbar-row">
+          <div class="segmented" id="lessonLevelTabs">
+            <button class="seg-btn active" data-level="1" type="button">Cấp độ 1</button>
+            <button class="seg-btn" data-level="2" type="button">Cấp độ 2</button>
+            <button class="seg-btn" data-level="3" type="button">Cấp độ 3</button>
+          </div>
+          <button class="btn btn-primary btn-sm" id="openNewLessonBtn" type="button">Thêm bài học</button>
+        </div>
+
+        <div class="grid-3" id="adminLessonsGrid"></div>
+
+        <div class="soft-banner">
+          <div>
+            <strong style="font-size:15px;">Bộ thẻ ôn tập</strong>
+            <p class="page-desc" style="margin:2px 0 8px;" id="adminSeedSummary">Đang tải thông tin bộ thẻ...</p>
+            <button class="btn btn-outline btn-sm" id="checkSeedBtn" type="button">Kiểm tra Seed</button>
+          </div>
+          <span class="pill pill-success" id="adminSeedBadge">Seed hợp lệ</span>
+        </div>
+
+        <div class="surface-card">
+          <div class="card-head" style="margin-bottom:6px;">
+            <strong style="font-size:17px;">Bộ thẻ đang dùng</strong>
+            <span class="eyebrow-muted" id="adminDeckLevelCaption">TỔNG HỢP</span>
+          </div>
+          <div class="log-list" id="adminDecksList"></div>
+        </div>
+      </section>
+
+      <!-- ==================== 04: NGƯỜI DÙNG (Node 15:3307) ==================== -->
+      <section class="admin-panel" id="panel-users">
+        <div class="page-header-row">
+          <div>
+            <p class="eyebrow">04 / CỘNG ĐỒNG</p>
+            <h1 class="page-title">Người dùng</h1>
+            <p class="page-desc">Xem hoạt động, phân quyền và quản lý trạng thái tài khoản.</p>
+          </div>
+          <span class="eyebrow-muted">KHÔNG GIAN QUẢN TRỊ</span>
+        </div>
+
+        <div class="toolbar-row">
+          <div style="flex:1; max-width:380px;">
+            <input class="field-input" type="search" id="adminUserSearch" placeholder="Tìm tên đăng nhập, tên hiển thị hoặc email" />
+          </div>
+          <div class="segmented" id="userRoleTabs">
+            <button class="seg-btn active" data-urole="all" type="button">Tất cả</button>
+            <button class="seg-btn" data-urole="admin" type="button">Admin</button>
+            <button class="seg-btn" data-urole="member" type="button">Thành viên</button>
+          </div>
+        </div>
+
+        <div class="table-card">
+          <table class="admin-table">
+            <thead>
+              <tr>
+                <th>NGƯỜI DÙNG</th>
+                <th>VAI TRÒ</th>
+                <th>STREAK</th>
+                <th>XP</th>
+                <th>TRẠNG THÁI</th>
+                <th>THAO TÁC</th>
+              </tr>
+            </thead>
+            <tbody id="adminUsersTableBody"></tbody>
+          </table>
+          <div class="table-footer">
+            <span id="adminUsersFooterText">Hiển thị 0 / 0 tài khoản</span>
+            <div class="row-actions">
+              <button class="btn btn-outline btn-sm" id="adminUsersPrevBtn" type="button">Trang trước</button>
+              <button class="btn btn-outline btn-sm" id="adminUsersNextBtn" type="button">Trang sau</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== 05: BÁO CÁO & VI PHẠM (Node 15:3309) ==================== -->
+      <section class="admin-panel" id="panel-reports">
+        <div class="page-header-row">
+          <div>
+            <p class="eyebrow">05 / AN TOÀN CỘNG ĐỒNG</p>
+            <h1 class="page-title">Báo cáo &amp; Vi phạm</h1>
+            <p class="page-desc">Đọc lý do báo cáo trước khi quyết định giữ lại hay gỡ nội dung.</p>
+          </div>
+          <span class="eyebrow-muted">KHÔNG GIAN QUẢN TRỊ</span>
+        </div>
+
+        <div class="toolbar-row">
+          <div class="segmented" id="reportStatusTabs">
+            <button class="seg-btn active" data-rstatus="open" type="button">Mới</button>
+            <button class="seg-btn" data-rstatus="resolved" type="button">Đã xử lý</button>
+          </div>
+          <span class="pill pill-secondary" id="openReportsCountPill">0 báo cáo mới</span>
+        </div>
+
+        <div class="grid-3" id="adminReportsGrid"></div>
+
+        <div class="soft-banner">
+          <div>
+            <p class="eyebrow" style="color:var(--secondary);">NGUYÊN TẮC XỬ LÝ</p>
+            <p class="page-desc" style="margin:2px 0 0;">Kiểm tra ngữ cảnh trước khi gỡ. Thao tác gỡ cần xác nhận và được lưu trong nhật ký.</p>
+          </div>
+        </div>
+
+        <div class="surface-card">
+          <div class="card-head" style="margin-bottom:6px;">
+            <strong style="font-size:17px;">Đã xử lý gần đây</strong>
+          </div>
+          <div class="log-list" id="resolvedReportsList"></div>
+        </div>
+      </section>
+
+      <!-- ==================== 06: HỆ THỐNG & DỮ LIỆU (Node 15:3311) ==================== -->
+      <section class="admin-panel" id="panel-system">
+        <div class="page-header-row">
+          <div>
+            <p class="eyebrow">06 / VẬN HÀNH</p>
+            <h1 class="page-title">Hệ thống &amp; Dữ liệu</h1>
+            <p class="page-desc">Theo dõi cơ sở dữ liệu, xuất dữ liệu và quản lý cache.</p>
+          </div>
+          <span class="eyebrow-muted">KHÔNG GIAN QUẢN TRỊ</span>
+        </div>
+
+        <div class="surface-card">
+          <div class="card-head">
+            <strong style="font-size:18px;" id="sysDbTitle">Cơ sở dữ liệu</strong>
+            <span class="pill pill-success" id="sysDbStatusPill">Trực tuyến</span>
+          </div>
+          <div class="meta-grid-3">
+            <div class="meta-tile">
+              <span class="eyebrow-muted">NGUỒN DỮ LIỆU</span>
+              <div class="meta-tile-val" id="sysDbTarget">—</div>
+            </div>
+            <div class="meta-tile">
+              <span class="eyebrow-muted">SEED MẪU</span>
+              <div class="meta-tile-val">Idempotent · Không tạo bản trùng</div>
+            </div>
+            <div class="meta-tile">
+              <span class="eyebrow-muted">ĐỒNG BỘ GẦN NHẤT</span>
+              <div class="meta-tile-val" id="sysLastSync">—</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid-3">
+          <div class="surface-card" style="display:flex; flex-direction:column; gap:10px; justify-content:space-between;">
+            <div>
+              <strong style="font-size:16px;">Dữ liệu mẫu</strong>
+              <p class="page-desc">Chạy lại Seed theo khoá định danh; không nhân đôi bản ghi mẫu.</p>
+            </div>
+            <div><button class="btn btn-primary btn-sm" id="sysRunSeedBtn" type="button">Chạy Seed mẫu</button></div>
+          </div>
+
+          <div class="surface-card" style="display:flex; flex-direction:column; gap:10px; justify-content:space-between;">
+            <div>
+              <strong style="font-size:16px;">Xuất dữ liệu</strong>
+              <p class="page-desc">Chọn định dạng JSON hoặc CSV để lưu bản sao kho từ vựng.</p>
+            </div>
+            <div class="row-actions">
+              <a class="btn btn-outline btn-sm" href="/api/admin/export?format=json">Xuất JSON</a>
+              <a class="btn btn-outline btn-sm" href="/api/admin/export?format=csv">Xuất CSV</a>
+            </div>
+          </div>
+
+          <div class="surface-card" style="display:flex; flex-direction:column; gap:10px; justify-content:space-between;">
+            <div>
+              <strong style="font-size:16px;">Cache trình duyệt</strong>
+              <p class="page-desc">Chỉ xoá cache Service Worker trên thiết bị này; không xoá cơ sở dữ liệu.</p>
+            </div>
+            <div><button class="btn btn-outline btn-sm" id="sysClearSwBtn" type="button">Xoá cache SW</button></div>
+          </div>
+        </div>
+
+        <div class="surface-card">
+          <div class="card-head" style="margin-bottom:6px;">
+            <strong style="font-size:17px;">Hoạt động hệ thống</strong>
+            <span class="eyebrow-muted">MỚI NHẤT</span>
+          </div>
+          <div class="log-list" id="sysLogsList"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ==================== MOBILE BOTTOM NAV (Node 15:3695) ==================== -->
+  <nav class="admin-mobile-nav hidden" id="adminMobileNav" aria-label="Điều hướng quản trị di động">
+    <button class="mobile-tab-btn active" data-section="overview" type="button">Tổng quan</button>
+    <button class="mobile-tab-btn" data-section="vocab" type="button">Từ vựng</button>
+    <button class="mobile-tab-btn" data-section="lessons" type="button">Lộ trình</button>
+    <button class="mobile-tab-btn" data-section="users" type="button">Người dùng</button>
+    <button class="mobile-tab-btn" data-section="reports" type="button">Báo cáo</button>
+    <button class="mobile-tab-btn" data-section="system" type="button">Hệ thống</button>
+  </nav>
+
+  <!-- ==================== MODAL 1: CHỈNH SỬA & DUYỆT TỪ (Node 15:3313) ==================== -->
+  <div class="modal-backdrop hidden" id="editVocabModal">
+    <div class="modal-card" role="dialog" aria-modal="true">
+      <div class="card-head">
+        <div>
+          <p class="eyebrow">TỪ VỰNG / DUYỆT</p>
+          <h2 style="margin:0; font-size:22px; font-weight:800;">Chỉnh sửa &amp; duyệt từ</h2>
+          <p class="page-desc" id="editVocabSub">Các trường có dấu * là bắt buộc.</p>
+        </div>
+        <button class="btn btn-ghost btn-sm" id="closeEditVocabBtn" type="button">Đóng</button>
+      </div>
+
+      <form id="editVocabForm" style="display:flex; flex-direction:column; gap:12px;">
+        <input type="hidden" id="editVocabId" />
+        <div class="form-grid-2">
+          <div>
+            <label class="field-label" for="editVocabKana">KANA *</label>
+            <input class="field-input" id="editVocabKana" required />
+          </div>
+          <div>
+            <label class="field-label" for="editVocabKanji">KANJI</label>
+            <input class="field-input" id="editVocabKanji" />
+          </div>
+        </div>
+        <div class="form-grid-2">
+          <div>
+            <label class="field-label" for="editVocabRomaji">ROMAJI *</label>
+            <input class="field-input" id="editVocabRomaji" required />
+          </div>
+          <div>
+            <label class="field-label" for="editVocabTopic">CHỦ ĐỀ</label>
+            <input class="field-input" id="editVocabTopic" />
+          </div>
+        </div>
+        <div>
+          <label class="field-label" for="editVocabMeaning">NGHĨA *</label>
+          <input class="field-input" id="editVocabMeaning" required />
+        </div>
+        <div>
+          <label class="field-label" for="editVocabExample">VÍ DỤ</label>
+          <input class="field-input" id="editVocabExample" />
+        </div>
+        <div class="toolbar-row">
+          <span class="field-label" style="margin:0;">TRẠNG THÁI</span>
+          <div class="segmented" id="editVocabStatusGroup">
+            <button class="seg-btn" data-status="pending" type="button">Chờ duyệt</button>
+            <button class="seg-btn active" data-status="approved" type="button">Đã duyệt</button>
+            <button class="seg-btn" data-status="hidden" type="button">Bị ẩn</button>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-outline btn-md" id="saveVocabOnlyBtn" type="button">Lưu bản sửa</button>
+          <button class="btn btn-primary btn-md" type="submit">Lưu và duyệt</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 2: THÊM / SỬA BÀI HỌC ==================== -->
+  <div class="modal-backdrop hidden" id="lessonModal">
+    <div class="modal-card" role="dialog" aria-modal="true">
+      <div class="card-head">
+        <div>
+          <p class="eyebrow">LỘ TRÌNH HỌC</p>
+          <h2 style="margin:0; font-size:22px; font-weight:800;" id="lessonModalTitle">Chỉnh sửa bài học</h2>
+        </div>
+        <button class="btn btn-ghost btn-sm" id="closeLessonModalBtn" type="button">Đóng</button>
+      </div>
+
+      <form id="lessonForm" style="display:flex; flex-direction:column; gap:12px;">
+        <input type="hidden" id="lessonIdInput" />
+        <div class="form-grid-2">
+          <div>
+            <label class="field-label" for="lessonLevelInput">CẤP ĐỘ</label>
+            <select class="field-select" id="lessonLevelInput">
+              <option value="1">Cấp độ 1</option>
+              <option value="2">Cấp độ 2</option>
+              <option value="3">Cấp độ 3</option>
+            </select>
+          </div>
+          <div>
+            <label class="field-label" for="lessonXpInput">ĐIỂM THƯỞNG XP</label>
+            <input class="field-input" type="number" id="lessonXpInput" value="25" min="5" max="200" />
+          </div>
+        </div>
+        <div>
+          <label class="field-label" for="lessonTitleInput">TÊN BÀI HỌC *</label>
+          <input class="field-input" id="lessonTitleInput" required />
+        </div>
+        <div>
+          <label class="field-label" for="lessonSampleJpInput">MẪU CÂU TIẾNG NHẬT</label>
+          <input class="field-input" id="lessonSampleJpInput" placeholder="VD: おはようございます。" />
+        </div>
+        <div>
+          <label class="field-label" for="lessonGrammarInput">GHI CHÚ NGỮ PHÁP</label>
+          <input class="field-input" id="lessonGrammarInput" />
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-outline btn-md" id="cancelLessonModalBtn" type="button">Huỷ</button>
+          <button class="btn btn-primary btn-md" type="submit">Lưu bài học</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 3: XÁC NHẬN HÀNH ĐỘNG (Nodes 15:3315 & 15:3317) ==================== -->
+  <div class="modal-backdrop hidden" id="confirmModal">
+    <div class="modal-card" style="max-width:440px;" role="dialog" aria-modal="true">
+      <div>
+        <p class="eyebrow" id="confirmEyebrow">XÁC NHẬN THAO TÁC</p>
+        <h2 style="margin:0; font-size:22px; font-weight:800;" id="confirmTitle">Xác nhận</h2>
+        <p class="page-desc" id="confirmBody">Bạn có chắc muốn thực hiện thao tác này?</p>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline btn-md" id="confirmCancelBtn" type="button">Huỷ</button>
+        <button class="btn btn-primary btn-md" id="confirmOkBtn" type="button">Xác nhận</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== TOAST (Node 15:3319) ==================== -->
+  <div class="admin-toast hidden" id="adminToast">
+    <p class="eyebrow" style="color:var(--success); margin-bottom:2px;" id="adminToastEyebrow">HOÀN TẤT</p>
+    <p style="margin:0; font-size:13px; color:var(--text);" id="adminToastText"></p>
+  </div>
+
+  <script src="{{ url_for('static', filename='js/admin.js') }}"></script>
+</body>
+</html>
