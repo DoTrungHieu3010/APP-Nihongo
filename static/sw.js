@@ -1,8 +1,8 @@
-const CACHE_NAME = 'nihongo-offline-cache-v3';
+const CACHE_NAME = 'nihongo-offline-cache-v11';
 const CORE_ASSETS = [
   '/',
-  '/static/css/styles.css',
-  '/static/js/app.js',
+  '/static/css/styles.css?v=11',
+  '/static/js/app.js?v=11',
   '/api/bootstrap'
 ];
 
@@ -47,17 +47,16 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Stale-while-revalidate cho giao diện và tài nguyên tĩnh
+  // Network-first cho giao diện và tài nguyên tĩnh để luôn nhận bản cập nhật mới nhất
   event.respondWith(
-    caches.match(req).then((cached) => {
-      const fetchPromise = fetch(req)
-        .then((networkRes) => {
+    fetch(req)
+      .then((networkRes) => {
+        if (networkRes && networkRes.ok) {
           const clone = networkRes.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(req, clone));
-          return networkRes;
-        })
-        .catch(() => cached);
-      return cached || fetchPromise;
-    })
+        }
+        return networkRes;
+      })
+      .catch(() => caches.match(req))
   );
 });

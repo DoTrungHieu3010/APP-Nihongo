@@ -9,8 +9,13 @@ Quản lý cơ sở dữ liệu đa nền tảng cho ứng dụng web công khai
 
 import json
 import os
+import queue
 import sqlite3
+import time
 from datetime import datetime, timedelta, timezone
+
+_PG_POOL: "queue.LifoQueue" = queue.LifoQueue(maxsize=8)
+_PG_PING_IDLE_SECONDS = 30.0
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -57,11 +62,13 @@ def yesterday_date_str() -> str:
 
 
 class DBConnection:
-    """Lớp bọc đồng nhất giao diện truy vấn cho cả SQLite và PostgreSQL."""
+    """Lớp bọc đồng nhất giao diện truy vấn cho cả SQLite và PostgreSQL (hỗ trợ Connection Pool)."""
 
-    def __init__(self, raw_conn, postgres: bool):
+    def __init__(self, raw_conn, postgres: bool, pooled: bool = False):
         self._conn = raw_conn
         self.is_postgres = postgres
+        self._pooled = pooled
+        self._released = False
 
     def _adapt_sql(self, sql: str) -> str:
         if not self.is_postgres:
@@ -91,7 +98,22 @@ class DBConnection:
         self._conn.rollback()
 
     def close(self) -> None:
-        self._conn.close()
+        if self._released:
+            return
+        self._released = True
+        if self._pooled and self.is_postgres:
+            try:
+                if not self._conn.closed:
+                    # Đưa kết nối sạch về pool kèm mốc thời gian để tránh round-trip thừa
+                    self._conn.rollback()
+                    _PG_POOL.put_nowait((self._conn, time.monotonic()))
+                    return
+            except Exception:
+                pass
+        try:
+            self._conn.close()
+        except Exception:
+            pass
 
     def __enter__(self):
         return self
@@ -104,20 +126,39 @@ class DBConnection:
         return False
 
 
+def _open_fresh_pg_conn():
+    import psycopg
+    from psycopg.rows import dict_row
+
+    db_url = get_database_url().replace("postgresql+psycopg://", "postgresql://")
+    return psycopg.connect(db_url, row_factory=dict_row, connect_timeout=15)
+
+
 def get_connection() -> DBConnection:
     if is_postgres():
-        import psycopg
-        from psycopg.rows import dict_row
-
-        db_url = get_database_url().replace("postgresql+psycopg://", "postgresql://")
-        raw = psycopg.connect(db_url, row_factory=dict_row, connect_timeout=15)
-        return DBConnection(raw, postgres=True)
+        while True:
+            try:
+                raw, last_used = _PG_POOL.get_nowait()
+            except queue.Empty:
+                raw = _open_fresh_pg_conn()
+                return DBConnection(raw, postgres=True, pooled=True)
+            try:
+                if not raw.closed:
+                    if (time.monotonic() - last_used) > _PG_PING_IDLE_SECONDS:
+                        raw.execute("SELECT 1")
+                        raw.rollback()
+                    return DBConnection(raw, postgres=True, pooled=True)
+            except Exception:
+                try:
+                    raw.close()
+                except Exception:
+                    pass
 
     raw = sqlite3.connect(DB_PATH, timeout=15)
     raw.row_factory = sqlite3.Row
     raw.execute("PRAGMA foreign_keys = ON;")
     raw.execute("PRAGMA journal_mode = WAL;")
-    return DBConnection(raw, postgres=False)
+    return DBConnection(raw, postgres=False, pooled=False)
 
 
 def _ensure_sqlite_user_columns(conn: DBConnection) -> None:
@@ -343,6 +384,18 @@ def _create_tables(conn: DBConnection) -> None:
         _ensure_postgres_columns(conn)
     else:
         _ensure_sqlite_user_columns(conn)
+
+    # Index tối ưu tốc độ lọc từ vựng, bảng xếp hạng và thống kê SRS
+    index_stmts = [
+        "CREATE INDEX IF NOT EXISTS idx_public_vocab_status_topic ON public_vocab (status, topic)",
+        "CREATE INDEX IF NOT EXISTS idx_public_vocab_seed_created ON public_vocab (is_seed, created_at)",
+        "CREATE INDEX IF NOT EXISTS idx_users_xp ON users (xp DESC)",
+        "CREATE INDEX IF NOT EXISTS idx_user_srs_uid ON user_srs (user_id)",
+        "CREATE INDEX IF NOT EXISTS idx_user_study_days_date ON user_study_days (study_date)",
+        "CREATE INDEX IF NOT EXISTS idx_quiz_attempts_created ON quiz_attempts (created_at)",
+    ]
+    for idx_sql in index_stmts:
+        conn.execute(idx_sql)
 
 
 def init_db() -> None:

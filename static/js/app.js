@@ -463,6 +463,9 @@
       state.kanaItems = data.kanaItems || [];
       state.kanaNotes = data.kanaNotes || {};
       state.publicVocab = data.publicVocab || [];
+      state.vocabTopics = data.vocabTopics || [];
+      state.totalVocabCount = data.totalVocabCount || state.publicVocab.length;
+      state.vocabPageCache = new Map();
       state.lessons = data.lessons || [];
       state.grammarExercises = data.grammarExercises || [];
       state.speakingItems = data.speakingItems || [];
@@ -484,13 +487,35 @@
     checkDailyReminderAndDueSrs();
   }
 
+  let _itemMapCache = null;
+  let _itemMapSig = '';
+
+  function mergePublicVocabItems(items) {
+    if (!Array.isArray(items) || !items.length) return;
+    const map = getItemMap();
+    let added = false;
+    items.forEach((it) => {
+      if (it && it.id && !map.has(it.id)) {
+        state.publicVocab.push(it);
+        map.set(it.id, it);
+        added = true;
+      }
+    });
+    if (added) _itemMapSig = `${state.kanaItems.length}:${state.publicVocab.length}`;
+  }
+
   function getAllItems() {
     return [...state.kanaItems, ...state.publicVocab];
   }
 
   function getItemMap() {
+    const sig = `${state.kanaItems.length}:${state.publicVocab.length}`;
+    if (_itemMapCache && _itemMapSig === sig) return _itemMapCache;
     const map = new Map();
-    getAllItems().forEach((item) => map.set(item.id, item));
+    state.kanaItems.forEach((item) => map.set(item.id, item));
+    state.publicVocab.forEach((item) => map.set(item.id, item));
+    _itemMapCache = map;
+    _itemMapSig = sig;
     return map;
   }
 
@@ -554,17 +579,21 @@
     const dueItems = getDueSrsItems();
 
     document.getElementById('navSrsDueCount').textContent = String(dueItems.length);
+    const heroDue = document.getElementById('heroSrsDueCount');
+    if (heroDue) heroDue.textContent = String(dueItems.length);
 
     const hiraSel = selectedItems.filter((i) => i.type === 'kana' && i.script === 'hiragana').length;
     const kataSel = selectedItems.filter((i) => i.type === 'kana' && i.script === 'katakana').length;
     const vocabSel = selectedItems.filter((i) => i.type === 'vocab').length;
     document.getElementById('selectionSummaryLine').textContent =
       `Đang chọn ${selectedItems.length} mục (${hiraSel} Hiragana | ${kataSel} Katakana | ${vocabSel} Từ vựng)`;
+    const selBar = document.getElementById('selectionBar');
+    if (selBar) selBar.classList.toggle('hidden', selectedItems.length === 0);
 
     const streakVal = state.user ? state.user.currentStreak || 0 : 0;
     const xpVal = state.user ? state.user.xp || 0 : state.masteredIds.size * 3;
-    document.getElementById('headerStreakCount').textContent = `Streak: ${streakVal} ngày`;
-    document.getElementById('headerXpCount').textContent = `XP: ${formatNumberVi(xpVal)}`;
+    document.getElementById('headerStreakCount').textContent = `Streak ${streakVal} ngày`;
+    document.getElementById('headerXpCount').textContent = `${formatNumberVi(xpVal)} XP`;
 
     const guestBox = document.getElementById('guestAuthBox');
     const userBox = document.getElementById('userAuthBox');
@@ -602,7 +631,7 @@
 
     const currentTheme = document.documentElement.getAttribute('data-theme') || 'light';
     document.getElementById('themeToggleBtn').textContent =
-      currentTheme === 'dark' ? 'Giao diện sáng' : 'Giao diện tối';
+      currentTheme === 'dark' ? 'Sáng' : 'Tối';
   }
 
   function initReminderSettingsUI() {
@@ -849,42 +878,21 @@
       }
 
       const firstLine = (lesson.dialogue && lesson.dialogue[0]) || { tokens: [], vi: '' };
+      const sampleSentence = (firstLine.tokens || []).map((t) => t.jp).join('');
 
       const card = document.createElement('article');
       card.className = 'roadmap-card';
       card.innerHTML = `
-        <div class="roadmap-card-head">
-          <span class="eyebrow-label">CẤP ĐỘ ${pad2(lesson.levelOrder)} · BÀI ${pad2(idx + 1)}</span>
-          <span class="tag-pill tag-secondary">+${lesson.xpReward} XP</span>
-        </div>
-        <h4 class="roadmap-card-title">${escapeHtml(lesson.title)}</h4>
-        <div><span class="tag-pill ${statusClass}">${statusLabel}</span></div>
-        <div class="grammar-note-box">
-          <p class="grammar-note-title">GHI CHÚ NGỮ PHÁP</p>
-          <p class="grammar-note-text">${escapeHtml(lesson.grammarPoint.content)}</p>
-        </div>
-        <span class="field-label">HỘI THOẠI / CHỌN TỪ ĐỂ TRA</span>
-        <div class="dialogue-inline-tokens"></div>
-        <p class="dialogue-translation">${escapeHtml(firstLine.vi)}</p>
-        <hr class="hairline" />
-        <div class="roadmap-card-actions">
-          <button type="button" class="btn btn-primary btn-sm les-open-btn">${isCurrent ? 'Tiếp tục' : 'Mở bài'}</button>
-          <button type="button" class="btn btn-outline btn-sm les-pick-btn">Chọn từ</button>
-          <button type="button" class="btn btn-ghost btn-sm les-done-btn">${completed ? 'Ôn lại (+5 XP)' : 'Xem chi tiết'}</button>
+        <span class="eyebrow-label">BÀI ${pad2(idx + 1)} / +${lesson.xpReward} XP</span>
+        <h4 class="roadmap-card-title" style="margin:2px 0 0;">${escapeHtml(lesson.title)}</h4>
+        <p class="screen-desc" style="margin:0; font-size:13px;">${escapeHtml(lesson.grammarPoint.content)}</p>
+        <p style="margin:4px 0 6px; font-family:var(--font-jp); font-size:15px; font-weight:700; color:var(--text);">${escapeHtml(sampleSentence || firstLine.vi)}</p>
+        <div class="roadmap-card-actions" style="margin-top:auto;">
+          <button type="button" class="btn btn-primary btn-sm les-open-btn">${completed ? 'Ôn lại' : 'Học ngay'}</button>
+          <button type="button" class="btn btn-ghost btn-xs les-pick-btn">Chọn từ</button>
+          <button type="button" class="btn btn-ghost btn-xs les-done-btn hidden">Chi tiết</button>
         </div>
       `;
-
-      const tokensWrap = card.querySelector('.dialogue-inline-tokens');
-      (firstLine.tokens || []).forEach((tok) => {
-        const span = document.createElement('span');
-        span.className = 'lookup-token';
-        span.textContent = tok.jp;
-        span.addEventListener('click', () => {
-          speakJapanese(tok.jp);
-          openQuickLookup(tok);
-        });
-        tokensWrap.appendChild(span);
-      });
 
       card.querySelector('.les-open-btn').addEventListener('click', () => {
         state.selectedIds.clear();
@@ -1269,37 +1277,60 @@
     const srsEntry = state.srsMap[card.id];
     cycleBadge.textContent = srsEntry ? `CHU KỲ SRS ${pad2(srsEntry.repetitions || 1)}` : 'THẺ MỚI SRS';
 
-    const sideText = state.fcFlipped ? 'MẶT SAU' : 'MẶT TRƯỚC';
-    document.getElementById('fcHeaderSideLabel').textContent = `THẺ ${pad2(idx + 1)} / ${pad2(total)} · ${sideText}`;
+    const cardNumText = `THẺ ${pad2(idx + 1)} / ${pad2(total)}`;
+    document.getElementById('fcHeaderSideLabel').textContent = cardNumText;
+    const backIdxEl = document.getElementById('fcBackIndexLabel');
+    if (backIdxEl) backIdxEl.textContent = cardNumText;
 
-    const isMastered = state.masteredIds.has(card.id);
     const masteryBadge = document.getElementById('fcMasteryBadge');
-    masteryBadge.textContent = isMastered ? 'Đã thuộc' : 'Chưa thuộc';
-    masteryBadge.className = `tag-pill ${isMastered ? 'tag-success' : 'tag-subtle'}`;
+    masteryBadge.textContent = 'Mặt trước';
+    masteryBadge.className = 'tag-pill tag-secondary';
 
     const inNotebook = state.notebook.some((n) => n.itemId === card.id);
     document.getElementById('fcSaveNotebookBtn').textContent = inNotebook ? 'Đã lưu sổ tay' : 'Lưu sổ tay';
     document.getElementById('fcBackSaveNbBtn').textContent = inNotebook ? 'Đã lưu sổ tay' : 'Lưu sổ tay';
 
-    document.getElementById('fcFrontView').classList.toggle('hidden', state.fcFlipped);
-    document.getElementById('fcBackView').classList.toggle('hidden', !state.fcFlipped);
+    // 3D flip animation state
+    const innerEl = document.getElementById('fcCardInner');
+    if (innerEl) innerEl.classList.toggle('is-flipped', state.fcFlipped);
+
+    const respBar = document.getElementById('fcResponseBar');
+    if (respBar) respBar.classList.toggle('is-ready', state.fcFlipped);
+
+    const hintEl = document.getElementById('fcGradeHintText');
+    if (hintEl) {
+      hintEl.textContent = state.fcFlipped
+        ? 'Tốt: ôn lại sau 3 ngày. Chọn mức độ ghi nhớ của bạn (phím 1–4).'
+        : 'Lật thẻ trước khi chọn mức độ ghi nhớ (bấm vào thẻ hoặc nhấn Space).';
+    }
+
+    const frontTip = document.getElementById('fcFrontTipCard');
+    if (frontTip) frontTip.classList.toggle('hidden', state.fcFlipped);
     document.getElementById('fcBackGrammarBox').classList.toggle('hidden', !state.fcFlipped);
 
     const catTag =
       card.type === 'kana'
-        ? `${card.script.toUpperCase()} / ${card.groupLabel.toUpperCase()}`
-        : `TỪ VỰNG / ${card.topic.toUpperCase()}`;
+        ? `${card.script === 'hiragana' ? 'Hiragana' : 'Katakana'} / ${card.groupLabel}`
+        : `Kana / ${card.topic}`;
     document.getElementById('fcFrontCategoryTag').textContent = catTag;
 
     const frontMain = document.getElementById('fcFrontMain');
     frontMain.className = 'srs-front-char';
     if (state.fcFrontMode === 'jp') {
       frontMain.textContent = card.type === 'kana' ? card.char : card.kana;
-      document.getElementById('fcFrontSubHint').textContent = 'GỢI NHỚ NGHĨA TRƯỚC KHI LẬT';
+      document.getElementById('fcFrontSubHint').textContent = catTag;
     } else {
       frontMain.classList.add('is-meaning-front');
       frontMain.textContent = card.type === 'kana' ? card.romaji : card.meaning;
-      document.getElementById('fcFrontSubHint').textContent = 'HÌNH DUNG MẶT CHỮ NHẬT TRƯỚC KHI LẬT';
+      document.getElementById('fcFrontSubHint').textContent = 'Hình dung chữ Nhật trước khi lật';
+    }
+
+    const tipHeading = document.getElementById('fcBackTipHeading');
+    if (tipHeading) {
+      tipHeading.textContent =
+        card.type === 'kana'
+          ? `Ghi nhớ chữ ${card.char} (${card.romaji})`
+          : `Cách dùng từ ${card.kanji || card.kana}`;
     }
 
     // Mặt sau
@@ -2645,40 +2676,81 @@
     });
   }
 
-  function renderVocabTab() {
+  let _vocabFetchSeq = 0;
+
+  async function renderVocabTab() {
     const select = document.getElementById('vocabTopicFilter');
     const prev = select.value || 'all';
-    const topicCounts = new Map();
-    state.publicVocab.forEach((v) => {
-      topicCounts.set(v.topic, (topicCounts.get(v.topic) || 0) + 1);
-    });
-    const jlptOrder = ['JLPT N5', 'JLPT N4', 'JLPT N3', 'JLPT N2', 'JLPT N1'];
-    const topics = [...topicCounts.keys()].sort((a, b) => {
-      const ia = jlptOrder.indexOf(a);
-      const ib = jlptOrder.indexOf(b);
-      if (ia !== -1 && ib !== -1) return ia - ib;
-      if (ia !== -1) return -1;
-      if (ib !== -1) return 1;
-      return a.localeCompare(b, 'vi');
-    });
-    select.innerHTML = `<option value="all">Tất cả chủ đề (${formatNumberVi(state.publicVocab.length)})</option>`;
-    topics.forEach((t) => {
+
+    let topicsList = state.vocabTopics && state.vocabTopics.length ? state.vocabTopics : null;
+    if (!topicsList) {
+      const topicCounts = new Map();
+      state.publicVocab.forEach((v) => topicCounts.set(v.topic, (topicCounts.get(v.topic) || 0) + 1));
+      topicsList = [...topicCounts.entries()].map(([topic, count]) => ({ topic, count }));
+    }
+    const totalAll = state.totalVocabCount || state.publicVocab.length;
+    select.innerHTML = `<option value="all">Tất cả chủ đề (${formatNumberVi(totalAll)})</option>`;
+    topicsList.forEach((t) => {
       const opt = document.createElement('option');
-      opt.value = t;
-      opt.textContent = `${t} (${formatNumberVi(topicCounts.get(t) || 0)})`;
+      opt.value = t.topic;
+      opt.textContent = `${t.topic} (${formatNumberVi(t.count)})`;
       select.appendChild(opt);
     });
-    if (topics.includes(prev)) select.value = prev;
+    if (topicsList.some((t) => t.topic === prev)) select.value = prev;
 
-    const allFiltered = getFilteredVocab();
-    const totalPages = Math.max(1, Math.ceil(allFiltered.length / state.vocabPageSize));
-    if (state.vocabPage > totalPages) state.vocabPage = 1;
+    const query = document.getElementById('vocabSearchInput').value.trim();
+    const topic = select.value || 'all';
+    const origin = document.getElementById('vocabOriginFilter').value || 'all';
+    const pageSize = state.vocabPageSize || 16;
 
-    const startIdx = (state.vocabPage - 1) * state.vocabPageSize;
-    const pageSlice = allFiltered.slice(startIdx, startIdx + state.vocabPageSize);
+    let pageSlice = [];
+    let totalFiltered = 0;
+
+    if (navigator.onLine) {
+      const cacheKey = `${topic}|${origin}|${query.toLowerCase()}|${state.vocabPage}|${pageSize}`;
+      const cached = state.vocabPageCache && state.vocabPageCache.get(cacheKey);
+      if (cached) {
+        pageSlice = cached.items;
+        totalFiltered = cached.total;
+      } else {
+        const seq = ++_vocabFetchSeq;
+        try {
+          const qs = new URLSearchParams({
+            q: query,
+            topic,
+            origin,
+            page: String(state.vocabPage),
+            pageSize: String(pageSize)
+          });
+          const res = await apiFetch(`/api/vocab?${qs.toString()}`, { method: 'GET' });
+          if (seq !== _vocabFetchSeq) return;
+          pageSlice = res.items || [];
+          totalFiltered = Number(res.total || 0);
+          if (res.vocabTopics) state.vocabTopics = res.vocabTopics;
+          if (res.totalVocabCount) state.totalVocabCount = res.totalVocabCount;
+          mergePublicVocabItems(pageSlice);
+          if (state.vocabPageCache) state.vocabPageCache.set(cacheKey, { items: pageSlice, total: totalFiltered });
+        } catch (e) {
+          const localFiltered = getFilteredVocab();
+          totalFiltered = localFiltered.length;
+          const startIdx = (state.vocabPage - 1) * pageSize;
+          pageSlice = localFiltered.slice(startIdx, startIdx + pageSize);
+        }
+      }
+    } else {
+      const localFiltered = getFilteredVocab();
+      totalFiltered = localFiltered.length;
+      const startIdx = (state.vocabPage - 1) * pageSize;
+      pageSlice = localFiltered.slice(startIdx, startIdx + pageSize);
+    }
+
+    const totalPages = Math.max(1, Math.ceil(totalFiltered / pageSize));
+    if (state.vocabPage > totalPages) {
+      state.vocabPage = 1;
+    }
 
     document.getElementById('vocabDisplayCounter').textContent =
-      `HIỂN THỊ ${pad2(pageSlice.length)} / ${formatNumberVi(allFiltered.length)} TỪ (TRANG ${state.vocabPage}/${totalPages})`;
+      `HIỂN THỊ ${pad2(pageSlice.length)} / ${formatNumberVi(totalFiltered)} TỪ (TRANG ${state.vocabPage}/${totalPages})`;
 
     const container = document.getElementById('vocabTableContainer');
     container.innerHTML = '';
@@ -2702,30 +2774,18 @@
         card.className = `vocab-card ${isSelected ? 'is-selected' : ''}`;
         card.style.cursor = 'pointer';
         card.innerHTML = `
-          <div class="vocab-card-head">
-            <span class="vocab-card-jp">${escapeHtml(displayJp)}</span>
-            <span class="tag-pill tag-secondary">${escapeHtml(badgeLabel)}</span>
+          <div class="vocab-card-head" style="margin-bottom:2px;">
+            <span class="eyebrow-label" style="margin:0;">${escapeHtml(badgeLabel)}</span>
+            <div class="row-actions" style="gap:4px;">
+              <button type="button" class="btn btn-ghost btn-xs v-nb" style="padding:0 6px; height:24px;">${nbEntry ? 'Đã lưu' : 'Lưu'}</button>
+              ${canDelete ? '<button type="button" class="btn btn-ghost btn-xs v-del" style="padding:0 6px; height:24px; color:var(--danger);">Xoá</button>' : ''}
+            </div>
           </div>
-          <span class="vocab-card-romaji">${escapeHtml(readingLine)}</span>
-          <span class="vocab-card-meaning">${escapeHtml(item.meaning)}</span>
-          <hr class="hairline" />
-          <span class="vocab-card-contrib">Đóng góp: ${escapeHtml(item.authorName || 'Hệ thống')}</span>
-          <div class="vocab-card-btns">
-            <button type="button" class="btn btn-outline btn-xs v-play">Nghe</button>
-            <button type="button" class="btn btn-outline btn-xs v-slow">0.75x</button>
-            <button type="button" class="btn btn-outline btn-xs v-nb">${nbEntry ? 'Đã lưu' : 'Sổ tay'}</button>
-            ${canDelete ? '<button type="button" class="btn btn-danger-outline btn-xs v-del">Xoá</button>' : ''}
-          </div>
+          <span class="vocab-card-jp" style="font-size:26px; font-weight:800; line-height:1.2;">${escapeHtml(displayJp)}</span>
+          <span class="vocab-card-romaji" style="font-size:13px; color:var(--muted);">${escapeHtml(readingLine)} · ${escapeHtml(item.meaning)}</span>
+          <span class="vocab-card-contrib" style="font-size:12px; color:var(--muted); margin-top:4px;">Đóng góp: ${escapeHtml(item.authorName || 'Hệ thống')}</span>
         `;
 
-        card.querySelector('.v-play').addEventListener('click', (e) => {
-          e.stopPropagation();
-          speakJapanese(item.kana, 1.0);
-        });
-        card.querySelector('.v-slow').addEventListener('click', (e) => {
-          e.stopPropagation();
-          speakJapanese(item.kana, 0.75);
-        });
         card.querySelector('.v-nb').addEventListener('click', (e) => {
           e.stopPropagation();
           saveItemToNotebook(item.id);
@@ -2751,6 +2811,7 @@
         }
 
         card.addEventListener('click', () => {
+          speakJapanese(item.kana, 1.0);
           if (state.selectedIds.has(item.id)) state.selectedIds.delete(item.id);
           else state.selectedIds.add(item.id);
           persistSelected();
@@ -3335,12 +3396,6 @@
       renderFlashcard();
     });
 
-    document.getElementById('fcFrontBox').addEventListener('click', toggleFlipFlashcard);
-    document.getElementById('fcBackGrid').addEventListener('click', (e) => {
-      if (e.target.closest('button') || e.target.closest('.lookup-token')) return;
-      toggleFlipFlashcard();
-    });
-
     document.getElementById('fcSpeakFrontBtn').addEventListener('click', () => {
       const c = getCurrentFlashcard();
       if (c) speakJapanese(c.type === 'kana' ? c.char : c.kana, 1.0);
@@ -3393,6 +3448,51 @@
     document.getElementById('fcOpenPublicVocabBtn').addEventListener('click', () => {
       state.refSubView = 'vocab';
       switchTab('reference');
+    });
+    const heroJumpVocab = document.getElementById('heroJumpVocabBtn');
+    if (heroJumpVocab) {
+      heroJumpVocab.addEventListener('click', () => {
+        state.refSubView = 'vocab';
+        switchTab('reference');
+      });
+    }
+    const toggleSrsOpt = document.getElementById('toggleSrsOptionsBtn');
+    const srsOptPanel = document.getElementById('srsOptionsPanel');
+    if (toggleSrsOpt && srsOptPanel) {
+      toggleSrsOpt.addEventListener('click', () => {
+        srsOptPanel.classList.toggle('hidden');
+      });
+    }
+    const fcFlipFrontBtn = document.getElementById('fcFlipFrontBtn');
+    if (fcFlipFrontBtn) {
+      fcFlipFrontBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        toggleFlipFlashcard();
+      });
+    }
+    const flashcardScene = document.getElementById('flashcardEl');
+    if (flashcardScene) {
+      flashcardScene.addEventListener('click', (e) => {
+        if (e.target.closest('button, .lookup-token')) return;
+        toggleFlipFlashcard();
+      });
+    }
+    const toggleQuizAdv = document.getElementById('toggleQuizAdvancedBtn');
+    const quizAdvBox = document.getElementById('quizAdvancedBox');
+    if (toggleQuizAdv && quizAdvBox) {
+      toggleQuizAdv.addEventListener('click', () => {
+        quizAdvBox.classList.toggle('hidden');
+      });
+    }
+    document.querySelectorAll('#quizQuickModeSeg .seg-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const mode = btn.dataset.qmode;
+        const sel = document.getElementById('quizModeSelect');
+        if (sel && mode) sel.value = mode;
+        document.querySelectorAll('#quizQuickModeSeg .seg-btn').forEach((b) =>
+          b.classList.toggle('active', b === btn)
+        );
+      });
     });
 
     document.getElementById('nbSearchInput').addEventListener('input', renderNotebookList);
@@ -3607,9 +3707,11 @@
       });
     });
 
+    let _vocabSearchTimer = null;
     document.getElementById('vocabSearchInput').addEventListener('input', () => {
       state.vocabPage = 1;
-      renderVocabTab();
+      clearTimeout(_vocabSearchTimer);
+      _vocabSearchTimer = setTimeout(() => renderVocabTab(), 220);
     });
     document.getElementById('vocabTopicFilter').addEventListener('change', () => {
       state.vocabPage = 1;
@@ -3620,15 +3722,9 @@
       renderVocabTab();
     });
     document.getElementById('refreshPublicVocabBtn').addEventListener('click', async () => {
-      try {
-        const data = await apiFetch('/api/vocab', { method: 'GET' });
-        state.publicVocab = data.publicVocab || [];
-        updateGlobalIndicators();
-        renderVocabTab();
-        showToast('Đã làm mới kho từ vựng công khai.', { eyebrow: 'KHO TỪ VỰNG' });
-      } catch (err) {
-        showToast(err.message);
-      }
+      if (state.vocabPageCache) state.vocabPageCache.clear();
+      await renderVocabTab();
+      showToast('Đã làm mới kho từ vựng công khai.', { eyebrow: 'KHO TỪ VỰNG' });
     });
     document.getElementById('selectFilteredVocabBtn').addEventListener('click', () => {
       const filtered = getFilteredVocab();

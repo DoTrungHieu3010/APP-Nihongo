@@ -10,11 +10,13 @@ Máy chủ Python Flask cho ứng dụng học Tiếng Nhật toàn diện (Niho
 """
 
 import csv
+import gzip
 import io
 import json
 import os
 import re
 import secrets
+import time
 import uuid
 from datetime import timedelta
 from functools import wraps
@@ -119,6 +121,59 @@ def create_app() -> Flask:
         SESSION_COOKIE_SAMESITE="Lax",
         JSON_AS_ASCII=False,
     )
+
+    # Bộ nhớ đệm nhẹ trong RAM (TTL) giảm truy vấn lặp lên Neon PostgreSQL
+    _mem_cache = {}
+
+    def cache_get(key: str, ttl: float):
+        entry = _mem_cache.get(key)
+        if not entry:
+            return None
+        val, ts = entry
+        if ttl > 0 and (time.monotonic() - ts) > ttl:
+            return None
+        return val
+
+    def cache_set(key: str, val):
+        _mem_cache[key] = (val, time.monotonic())
+        return val
+
+    def invalidate_vocab_cache():
+        for k in ("vocab_topics", "vocab_core", "community_stats", "total_vocab_count"):
+            _mem_cache.pop(k, None)
+
+    @application.after_request
+    def compress_and_cache_response(response):
+        # Cache header cho tài nguyên tĩnh có version (?v=...)
+        if request.path.startswith("/static/") and request.args.get("v"):
+            response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+
+        # Nén Gzip tự động cho JSON / HTML / CSS / JS > 1KB
+        if (
+            response.status_code < 200
+            or response.status_code >= 300
+            or response.direct_passthrough
+            or "Content-Encoding" in response.headers
+            or "gzip" not in request.headers.get("Accept-Encoding", "").lower()
+        ):
+            return response
+
+        ctype = response.content_type or ""
+        if not any(t in ctype for t in ("application/json", "text/html", "text/css", "javascript")):
+            return response
+
+        raw_data = response.get_data()
+        if len(raw_data) < 1024:
+            return response
+
+        compressed = gzip.compress(raw_data, compresslevel=5)
+        response.set_data(compressed)
+        response.headers["Content-Encoding"] = "gzip"
+        response.headers["Content-Length"] = str(len(compressed))
+        vary = response.headers.get("Vary", "")
+        if "Accept-Encoding" not in vary:
+            response.headers["Vary"] = f"{vary}, Accept-Encoding".strip(", ")
+        return response
 
     def serialize_user_row(row) -> dict:
         today = today_date_str()
@@ -329,19 +384,89 @@ def create_app() -> Flask:
             "createdAt": row["created_at"],
         }
 
-    def fetch_public_vocab(conn) -> list:
+    def fetch_vocab_topics(conn) -> tuple:
+        cached = cache_get("vocab_topics", 120.0)
+        if cached is not None:
+            return cached
         rows = conn.execute(
             """
+            SELECT topic, COUNT(*) AS cnt
+            FROM public_vocab
+            WHERE status = 'approved'
+            GROUP BY topic
+            """
+        ).fetchall()
+        total = sum(r["cnt"] for r in rows)
+        jlpt_order = ["JLPT N5", "JLPT N4", "JLPT N3", "JLPT N2", "JLPT N1"]
+        topics = sorted(
+            [{"topic": r["topic"], "count": r["cnt"]} for r in rows],
+            key=lambda x: (
+                0 if x["topic"] in jlpt_order else 1,
+                jlpt_order.index(x["topic"]) if x["topic"] in jlpt_order else 0,
+                x["topic"],
+            ),
+        )
+        return cache_set("vocab_topics", (topics, total))
+
+    def fetch_core_public_vocab(conn, extra_ids=None) -> list:
+        """Trả về bộ từ cốt lõi (~120 từ) + các từ user đang chọn/lưu để /api/bootstrap phản hồi siêu nhanh."""
+        core = cache_get("vocab_core", 120.0)
+        if core is None:
+            rows = conn.execute(
+                """
+                SELECT id, kana, kanji, romaji, meaning, topic, example,
+                       author_id, author_name, is_seed, status, created_at
+                FROM public_vocab
+                WHERE status = 'approved' AND (is_seed = 0 OR id NOT LIKE 'jlpt_%')
+                ORDER BY is_seed ASC, created_at DESC, id ASC
+                LIMIT 120
+                """
+            ).fetchall()
+            core = [serialize_vocab_row(r) for r in rows]
+            if len(core) < 100:
+                extra_n5 = conn.execute(
+                    """
+                    SELECT id, kana, kanji, romaji, meaning, topic, example,
+                           author_id, author_name, is_seed, status, created_at
+                    FROM public_vocab
+                    WHERE status = 'approved' AND topic = 'JLPT N5'
+                    ORDER BY id ASC
+                    LIMIT 40
+                    """
+                ).fetchall()
+                existing_ids = {v["id"] for v in core}
+                for r in extra_n5:
+                    if r["id"] not in existing_ids:
+                        core.append(serialize_vocab_row(r))
+            cache_set("vocab_core", core)
+
+        if not extra_ids:
+            return list(core)
+
+        existing_ids = {v["id"] for v in core}
+        missing = [iid for iid in extra_ids if iid and iid not in existing_ids and not iid.startswith(("hira_", "kata_"))][:300]
+        if not missing:
+            return list(core)
+
+        placeholders = ",".join(["?"] * len(missing))
+        extra_rows = conn.execute(
+            f"""
             SELECT id, kana, kanji, romaji, meaning, topic, example,
                    author_id, author_name, is_seed, status, created_at
             FROM public_vocab
-            WHERE status = 'approved'
-            ORDER BY is_seed ASC, created_at DESC, id ASC
-            """
+            WHERE status = 'approved' AND id IN ({placeholders})
+            """,
+            tuple(missing),
         ).fetchall()
-        return [serialize_vocab_row(r) for r in rows]
+        return list(core) + [serialize_vocab_row(r) for r in extra_rows]
+
+    def fetch_public_vocab(conn) -> list:
+        return fetch_core_public_vocab(conn)
 
     def fetch_kana_items(conn) -> list:
+        cached = cache_get("kana_items", 0)
+        if cached is not None:
+            return cached
         rows = conn.execute(
             """
             SELECT id, script, category, row_key, group_label, group_desc,
@@ -351,7 +476,7 @@ def create_app() -> Flask:
             ORDER BY sort_order ASC
             """
         ).fetchall()
-        return [
+        result = [
             {
                 "id": r["id"],
                 "type": "kana",
@@ -372,6 +497,7 @@ def create_app() -> Flask:
             }
             for r in rows
         ]
+        return cache_set("kana_items", result)
 
     def fetch_full_user_bundle(conn, user_id: int) -> dict:
         user_row = conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
@@ -448,6 +574,9 @@ def create_app() -> Flask:
         }
 
     def fetch_public_leaderboard(conn) -> list:
+        cached = cache_get("leaderboard", 30.0)
+        if cached is not None:
+            return cached
         rows = conn.execute(
             """
             SELECT u.id, u.display_name, u.xp, u.current_streak, u.longest_streak, u.last_study_date,
@@ -477,11 +606,14 @@ def create_app() -> Flask:
                     "badgeCount": r["badge_cnt"] or 0,
                 }
             )
-        return board
+        return cache_set("leaderboard", board)
 
     def fetch_public_stats_and_feed(conn) -> dict:
+        cached = cache_get("community_stats", 30.0)
+        if cached is not None:
+            return cached
         users_cnt = conn.execute("SELECT COUNT(*) AS cnt FROM users").fetchone()["cnt"]
-        vocab_cnt = conn.execute("SELECT COUNT(*) AS cnt FROM public_vocab").fetchone()["cnt"]
+        vocab_cnt = conn.execute("SELECT COUNT(*) AS cnt FROM public_vocab WHERE status = 'approved'").fetchone()["cnt"]
         quiz_cnt = conn.execute("SELECT COUNT(*) AS cnt FROM quiz_attempts").fetchone()["cnt"]
         recent = conn.execute(
             """
@@ -491,7 +623,7 @@ def create_app() -> Flask:
             LIMIT 8
             """
         ).fetchall()
-        return {
+        result = {
             "totalUsers": users_cnt,
             "totalPublicVocab": vocab_cnt,
             "totalQuizAttempts": quiz_cnt,
@@ -507,6 +639,7 @@ def create_app() -> Flask:
                 for r in recent
             ],
         }
+        return cache_set("community_stats", result)
 
     # ================= PAGES & SERVICE WORKER =================
     @application.route("/")
@@ -539,6 +672,15 @@ def create_app() -> Flask:
                     "studyDays": {},
                 }
             )
+            extra_ids = set()
+            if bundle.get("selectedIds"):
+                extra_ids.update(bundle["selectedIds"])
+            if bundle.get("notebook"):
+                extra_ids.update(n["itemId"] for n in bundle["notebook"])
+            if bundle.get("srsMap"):
+                extra_ids.update(bundle["srsMap"].keys())
+
+            vocab_topics, total_vocab_count = fetch_vocab_topics(conn)
             return jsonify(
                 {
                     **bundle,
@@ -547,7 +689,9 @@ def create_app() -> Flask:
                     "kanaRows": KANA_ROWS,
                     "kanaItems": fetch_kana_items(conn),
                     "kanaNotes": KANA_NOTES,
-                    "publicVocab": fetch_public_vocab(conn),
+                    "publicVocab": fetch_core_public_vocab(conn, extra_ids=extra_ids),
+                    "vocabTopics": vocab_topics,
+                    "totalVocabCount": total_vocab_count,
                     "lessons": LESSONS_BY_LEVEL,
                     "grammarExercises": GRAMMAR_FILL_EXERCISES,
                     "speakingItems": SPEAKING_PRACTICE_ITEMS,
@@ -674,12 +818,71 @@ def create_app() -> Flask:
         session.pop("user_id", None)
         return jsonify({"ok": True})
 
-    # ================= PUBLIC VOCABULARY =================
+    # ================= PUBLIC VOCABULARY (SERVER-PAGINATED) =================
     @application.route("/api/vocab", methods=["GET"])
     def api_list_vocab():
+        q = (request.args.get("q") or "").strip().lower()
+        topic = (request.args.get("topic") or "all").strip()
+        origin = (request.args.get("origin") or "all").strip()
+        try:
+            page = max(1, int(request.args.get("page", 1)))
+            page_size = min(100, max(8, int(request.args.get("pageSize", 24))))
+        except ValueError:
+            page, page_size = 1, 24
+
         conn = get_connection()
         try:
-            return jsonify({"publicVocab": fetch_public_vocab(conn)})
+            user = get_current_user(conn) if origin == "mine" else None
+            where_parts = ["status = 'approved'"]
+            params = []
+
+            if topic and topic != "all":
+                where_parts.append("topic = ?")
+                params.append(topic)
+            if origin == "seed":
+                where_parts.append("is_seed = 1")
+            elif origin == "community":
+                where_parts.append("is_seed = 0")
+            elif origin == "mine":
+                if not user:
+                    return jsonify({"items": [], "publicVocab": [], "total": 0, "page": 1, "pageSize": page_size})
+                where_parts.append("author_id = ?")
+                params.append(user["id"])
+
+            if q:
+                like_q = f"%{q}%"
+                where_parts.append(
+                    "(LOWER(kana) LIKE ? OR LOWER(kanji) LIKE ? OR LOWER(romaji) LIKE ? OR LOWER(meaning) LIKE ? OR LOWER(author_name) LIKE ?)"
+                )
+                params.extend([like_q] * 5)
+
+            where_sql = " AND ".join(where_parts)
+            total = conn.execute(f"SELECT COUNT(*) AS c FROM public_vocab WHERE {where_sql}", tuple(params)).fetchone()["c"]
+            offset = (page - 1) * page_size
+            rows = conn.execute(
+                f"""
+                SELECT id, kana, kanji, romaji, meaning, topic, example,
+                       author_id, author_name, is_seed, status, created_at
+                FROM public_vocab
+                WHERE {where_sql}
+                ORDER BY is_seed ASC, created_at DESC, id ASC
+                LIMIT ? OFFSET ?
+                """,
+                tuple(params + [page_size, offset]),
+            ).fetchall()
+            items = [serialize_vocab_row(r) for r in rows]
+            vocab_topics, total_vocab_count = fetch_vocab_topics(conn)
+            return jsonify(
+                {
+                    "items": items,
+                    "publicVocab": items,
+                    "total": total,
+                    "page": page,
+                    "pageSize": page_size,
+                    "vocabTopics": vocab_topics,
+                    "totalVocabCount": total_vocab_count,
+                }
+            )
         finally:
             conn.close()
 
@@ -731,6 +934,7 @@ def create_app() -> Flask:
                     log_admin_action(conn, user["displayName"], "Từ vựng", f"Gửi từ mới chờ duyệt: {kana}", "Mới", 201)
                 record_study_activity(conn, user["id"], xp_gain=15)
                 new_badges = evaluate_and_award_badges(conn, user["id"])
+            invalidate_vocab_cache()
 
             row = conn.execute("SELECT * FROM public_vocab WHERE id = ?", (vocab_id,)).fetchone()
             bundle = fetch_full_user_bundle(conn, user["id"])
@@ -1428,6 +1632,7 @@ def create_app() -> Flask:
                 )
                 action_label = "Duyệt từ" if status == "approved" else ("Ẩn từ" if status == "hidden" else "Cập nhật từ")
                 log_admin_action(conn, admin_user["displayName"], "Từ vựng", f"{action_label} {kana}", "Hoàn tất", 200)
+            invalidate_vocab_cache()
 
             updated = conn.execute("SELECT * FROM public_vocab WHERE id = ?", (vocab_id,)).fetchone()
             return jsonify({"ok": True, "item": serialize_vocab_row(updated)})
@@ -1449,6 +1654,7 @@ def create_app() -> Flask:
                 for vid in ids:
                     conn.execute("UPDATE public_vocab SET status = 'approved' WHERE id = ?", (vid,))
                 log_admin_action(conn, admin_user["displayName"], "Từ vựng", f"Duyệt hàng loạt {len(ids)} từ vựng", "Hoàn tất", 200)
+            invalidate_vocab_cache()
             return jsonify({"ok": True, "approvedCount": len(ids)})
         finally:
             conn.close()
@@ -1469,6 +1675,7 @@ def create_app() -> Flask:
                 conn.execute("DELETE FROM user_srs WHERE item_id = ?", (vocab_id,))
                 conn.execute("DELETE FROM user_notebook WHERE item_id = ?", (vocab_id,))
                 log_admin_action(conn, admin_user["displayName"], "Từ vựng", f"Xoá từ {row['kana']}", "Đã gỡ", 200)
+            invalidate_vocab_cache()
             return jsonify({"ok": True})
         finally:
             conn.close()

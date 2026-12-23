@@ -2168,3 +2168,411 @@ body {
     font-weight: 700;
   }
 }
+
+/* ==================== NIHONGO RESPONSIVE HEADER & EDITORIAL LAYOUT (Figma 9:2880+) ==================== */
+.app-shell {
+  max-width: none;
+  padding: 0;
+}
+
+.main-content {
+  max-width: 1200px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 24px 24px 48px;
+}
+
+.responsive-header {
+  position: sticky;
+  top: 0;
+  z-index: 60;
+  width: 100%;
+  background: var(--surface);
+}
+
+.responsive-topbar {
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.responsive-topbar-inner {
+  max-width: 1200px;
+  margin: 0 auto;
+  height: 64px;
+  padding: 0 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.topbar-nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 100%;
+}
+
+.topbar-nav .subnav-tab {
+  position: relative;
+  height: 100%;
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.topbar-nav .subnav-tab:hover {
+  color: var(--text);
+}
+
+.topbar-nav .subnav-tab.active {
+  color: var(--primary-ink);
+  border-bottom-color: var(--primary);
+  background: transparent;
+}
+
+.inline-stat-bold {
+  font-weight: 700;
+  color: var(--text);
+}
+
+.conditional-srs-strip {
+  background: var(--primary-soft);
+  border-bottom: 1px solid var(--border);
+}
+
+.selection-strip {
+  background: var(--subtle);
+  border-bottom: 1px solid var(--border);
+}
+
+.conditional-strip-inner {
+  max-width: 1200px;
+  margin: 0 auto;
+  min-height: 42px;
+  padding: 6px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.conditional-strip-msg {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--primary-ink);
+}
+
+/* Warm-Stone 3-Column Stats Strip (Figma 9:2880) */
+.stats-strip-3 {
+  background: var(--subtle);
+  border-radius: 14px;
+  padding: 16px 22px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.stats-strip-col {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.stats-strip-val {
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--text);
+  line-height: 1.15;
+}
+
+.stats-strip-alert {
+  color: var(--primary-ink);
+}
+
+/* Editorial Phrase Banner (Figma 9:2880) */
+.phrase-banner-card {
+  background: var(--secondary-soft);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 18px 22px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  align-items: center;
+}
+
+/* Focused centered layout for SRS, Exercises & Skills (Figma 9:2884, 9:2892, 9:2902) */
+#tab-flashcard,
+#tab-exercises,
+#tab-skills {
+  max-width: 780px;
+  margin: 0 auto;
+  width: 100%;
+}
+
+.section-index {
+  display: none;
+}
+
+.srs-centered-workspace {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+#tab-flashcard .srs-card-shell {
+  background: var(--primary-soft);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+}
+
+#tab-flashcard .srs-front-box {
+  background: transparent;
+  border: none;
+  padding: 28px 16px;
+}
+
+#tab-flashcard .srs-front-char {
+  color: var(--primary-ink);
+}
+
+#tab-flashcard .srs-response-bar {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+}
+
+#tab-flashcard .srs-response-bar [data-srs-grade] {
+  background: var(--subtle);
+  border-color: var(--border);
+  color: var(--muted);
+  font-weight: 600;
+  height: 44px;
+  border-radius: 10px;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+#tab-flashcard .srs-response-bar.is-ready [data-srs-grade] {
+  background: var(--surface);
+  color: var(--text);
+}
+
+#tab-flashcard .srs-response-bar [data-srs-grade]:hover {
+  background: var(--surface);
+  border-color: var(--primary);
+  color: var(--primary-ink);
+}
+
+/* ==================== 3D FLASHCARD FLIP ANIMATION (Figma 9:2884 & 9:2886) ==================== */
+.fc-3d-scene {
+  perspective: 1400px;
+  cursor: pointer;
+  user-select: none;
+  outline: none;
+}
+
+.fc-3d-inner {
+  position: relative;
+  width: 100%;
+  min-height: 350px;
+  display: grid;
+  transform-style: preserve-3d;
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.fc-3d-inner.is-flipped {
+  transform: rotateY(180deg);
+}
+
+.fc-face {
+  grid-area: 1 / 1;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 22px 26px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 350px;
+  box-shadow:
+    0 14px 34px -8px rgba(24, 26, 32, 0.12),
+    0 4px 12px -2px rgba(24, 26, 32, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  transition: box-shadow 0.25s ease, transform 0.25s ease;
+}
+
+.fc-3d-scene:hover .fc-face {
+  box-shadow:
+    0 20px 44px -10px rgba(24, 26, 32, 0.16),
+    0 6px 16px -3px rgba(24, 26, 32, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+
+[data-theme="dark"] .fc-face {
+  box-shadow:
+    0 18px 40px -8px rgba(0, 0, 0, 0.55),
+    0 4px 12px rgba(0, 0, 0, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.fc-face-front {
+  background: var(--primary-soft);
+}
+
+.fc-face-back {
+  background: var(--surface);
+  transform: rotateY(180deg);
+}
+
+.fc-face-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.fc-back-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 8px;
+  padding: 12px 8px;
+}
+
+.fc-back-jp {
+  font-family: var(--font-jp);
+  font-size: 56px;
+  font-weight: 800;
+  line-height: 1.15;
+  color: var(--primary-ink);
+}
+
+.fc-back-reading-line {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.fc-back-example-jp {
+  justify-content: center;
+  margin-top: 2px;
+}
+
+.fc-back-example-vi {
+  margin: 0;
+  font-size: 13px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fc-3d-inner {
+    transition: transform 0.01s linear;
+  }
+}
+
+.motivation-split-2 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.motivation-col {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.badges-grid-4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+/* Pure flat editorial cards & clean 64px topbar (exact Figma NihonGo Responsive) */
+.selection-strip {
+  display: none !important;
+}
+
+.surface-card,
+.learning-overview-card,
+.roadmap-card,
+.vocab-card,
+.srs-card-shell {
+  box-shadow: none !important;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+}
+
+.screen-intro .screen-title,
+.screen-title-xl {
+  font-size: 40px;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+}
+
+.quiz-guide-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.vocab-filter-2col {
+  display: grid;
+  grid-template-columns: minmax(0, 2.5fr) minmax(220px, 1fr);
+  gap: 14px;
+  align-items: end;
+}
+
+@media (max-width: 960px) {
+  .vocab-filter-2col {
+    grid-template-columns: 1fr;
+  }
+  .motivation-split-2 {
+    grid-template-columns: 1fr;
+  }
+
+  .badges-grid-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .quiz-guide-grid-3 {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 960px) {
+  .topbar-nav {
+    display: none;
+  }
+
+  .responsive-topbar-inner {
+    padding: 0 14px;
+  }
+
+  .main-content {
+    padding: 16px 14px 36px;
+  }
+
+  .stats-strip-3,
+  .phrase-banner-card {
+    grid-template-columns: 1fr;
+  }
+}
