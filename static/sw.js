@@ -1,8 +1,8 @@
-const CACHE_NAME = 'nihongo-offline-cache-v12';
+const CACHE_NAME = 'nihongo-offline-cache-v13';
 const CORE_ASSETS = [
   '/',
-  '/static/css/styles.css?v=12',
-  '/static/js/app.js?v=12',
+  '/static/css/styles.css?v=13',
+  '/static/js/app.js?v=13',
   '/api/bootstrap'
 ];
 

@@ -2568,7 +2568,8 @@
     state.lessons.forEach((les, idx) => {
       const opt = document.createElement('option');
       opt.value = String(idx);
-      opt.textContent = les.title;
+      const isDone = state.completedLessons.has(les.id);
+      opt.textContent = isDone ? `${les.title} (Đã đọc)` : les.title;
       sel.appendChild(opt);
     });
   }
@@ -2583,8 +2584,22 @@
     const lesson = state.lessons[state.readingLessonIdx] || state.lessons[0];
     if (!lesson) return;
 
+    initReadingLessonSelect();
     document.getElementById('readingLessonSelect').value = String(state.readingLessonIdx);
     document.getElementById('readingPassageTitle').textContent = lesson.title;
+
+    const doneBtn = document.getElementById('markReadingDoneBtn');
+    if (doneBtn) {
+      const isDone = state.completedLessons.has(lesson.id);
+      const hasNext = state.readingLessonIdx < state.lessons.length - 1;
+      if (isDone) {
+        doneBtn.className = 'btn btn-secondary btn-md';
+        doneBtn.textContent = hasNext ? 'Đã đọc xong · Sang bài tiếp' : 'Đã hoàn thành bài đọc';
+      } else {
+        doneBtn.className = 'btn btn-primary btn-md';
+        doneBtn.textContent = 'Đã đọc xong';
+      }
+    }
 
     const box = document.getElementById('readingDialogueBox');
     box.innerHTML = '';
@@ -3689,9 +3704,43 @@
       if (matched) saveItemToNotebook(matched.id);
       else openQuickLookup(state.readingCurrentToken);
     });
-    document.getElementById('markReadingDoneBtn').addEventListener('click', () => {
-      recordSkillPracticed('reading');
-      showToast('Đã hoàn thành bài Luyện đọc (+8 XP).', { eyebrow: 'LUYỆN ĐỌC' });
+    document.getElementById('markReadingDoneBtn').addEventListener('click', async () => {
+      const lesson = state.lessons[state.readingLessonIdx] || state.lessons[0];
+      if (!lesson) return;
+      const alreadyDone = state.completedLessons.has(lesson.id);
+      const hasNext = state.readingLessonIdx < state.lessons.length - 1;
+
+      if (alreadyDone && hasNext) {
+        state.readingLessonIdx += 1;
+        renderReadingPractice();
+        return;
+      }
+
+      state.completedLessons.add(lesson.id);
+      if (state.user && navigator.onLine) {
+        try {
+          const res = await apiFetch(`/api/lessons/${encodeURIComponent(lesson.id)}/complete`, { method: 'POST' });
+          applyUserBundle(res);
+          handleNewBadgesNotification(res.newBadges);
+        } catch (e) {}
+      }
+      await recordSkillPracticed('reading');
+      updateGlobalIndicators();
+      renderReadingPractice();
+
+      showToast(
+        hasNext ? `Đã hoàn thành "${lesson.title}" (+8 XP).` : `Bạn đã đọc xong toàn bộ ${state.lessons.length} bài đọc (+8 XP).`,
+        {
+          eyebrow: 'LUYỆN ĐỌC HOÀN TẤT',
+          actionLabel: hasNext ? 'Sang bài tiếp' : undefined,
+          onAction: hasNext
+            ? () => {
+                state.readingLessonIdx += 1;
+                renderReadingPractice();
+              }
+            : undefined
+        }
+      );
     });
 
     document.querySelectorAll('#writingGuideSegmented .seg-btn').forEach((btn) => {
