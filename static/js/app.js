@@ -2446,13 +2446,64 @@
         if (ev.data && ev.data.size > 0) state.recordedChunks.push(ev.data);
       };
 
-      state.mediaRecorder.onstop = () => {
+      state.mediaRecorder.onstop = async () => {
         stream.getTracks().forEach((t) => t.stop());
-        const blob = new Blob(state.recordedChunks, { type: 'audio/webm' });
+        const mimeType = state.mediaRecorder.mimeType || 'audio/webm';
+        const blob = new Blob(state.recordedChunks, { type: mimeType });
         document.getElementById('speakingRecordedAudio').src = URL.createObjectURL(blob);
         playRecBtn.disabled = false;
-        statusLbl.textContent = 'BẢN GHI / ĐÃ PHÂN TÍCH';
         recBtn.textContent = 'Ghi âm lại';
+
+        const aiBox = document.getElementById('speakingAiFeedbackBox');
+        const aiTitle = document.getElementById('speakingAiVerdictTitle');
+        const aiText = document.getElementById('speakingAiFeedbackText');
+
+        // Gửi bản thu lên Gemini AI chấm phát âm (nếu server có GEMINI_API_KEY)
+        if (navigator.onLine && blob.size > 200) {
+          statusLbl.textContent = 'BẢN GHI / AI ĐANG CHẤM...';
+          transcriptEl.textContent = 'Đang phân tích giọng đọc bằng AI...';
+          try {
+            const fd = new FormData();
+            fd.append('audio', blob, 'recording.webm');
+            fd.append('targetJp', item.jp || '');
+            fd.append('targetRomaji', item.romaji || '');
+            fd.append('targetVi', item.vi || '');
+
+            const resp = await fetch('/api/speaking/evaluate', {
+              method: 'POST',
+              credentials: 'same-origin',
+              body: fd
+            });
+            const data = await resp.json().catch(() => ({}));
+
+            if (resp.ok && data.aiEnabled) {
+              document.getElementById('speakingMatchScoreText').textContent = `${data.score}%`;
+              document.getElementById('speakingMatchBar').style.width = `${data.score}%`;
+              statusLbl.textContent = `AI CHẤM · ${String(data.verdict || '').toUpperCase()}`;
+              transcriptEl.textContent = data.heardRomaji
+                ? `AI nghe được: "${data.heardJp}" (${data.heardRomaji})`
+                : `AI nghe được: "${data.heardJp}"`;
+              if (aiBox && aiTitle && aiText) {
+                aiTitle.textContent = `AI NHẬN XÉT · ${data.verdict} (${data.score}%)`;
+                aiText.textContent = data.feedbackVi || '';
+                aiBox.classList.remove('hidden');
+              }
+              if (data.score >= 70) recordSkillPracticed('speaking');
+              return;
+            }
+            if (!resp.ok && data.error) {
+              statusLbl.textContent = 'BẢN GHI / LỖI AI';
+              if (aiBox && aiTitle && aiText) {
+                aiTitle.textContent = 'THÔNG BÁO AI';
+                aiText.textContent = data.error;
+                aiBox.classList.remove('hidden');
+              }
+              return;
+            }
+          } catch (e) {}
+        }
+
+        statusLbl.textContent = 'BẢN GHI / ĐÃ LƯU';
       };
 
       state.mediaRecorder.start();

@@ -16,7 +16,8 @@ import sys
 
 import kagglehub
 
-from database import get_connection, init_db, is_postgres, utc_now_iso
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from core.database import get_connection, init_db, is_postgres, utc_now_iso
 
 DATASET_SLUG = "celineboutinon/jlpt-master-vocabulary-library-n5-n1"
 CSV_FILENAME = "JLPT_vocab_master_list.csv"

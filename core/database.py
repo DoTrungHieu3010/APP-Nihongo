@@ -17,7 +17,7 @@ from datetime import datetime, timedelta, timezone
 _PG_POOL: "queue.LifoQueue" = queue.LifoQueue(maxsize=8)
 _PG_PING_IDLE_SECONDS = 30.0
 
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 try:
     from dotenv import load_dotenv
@@ -26,7 +26,7 @@ try:
 except ImportError:
     pass
 
-from seed_data import SAMPLE_VOCAB, build_kana_items
+from data.seed_data import SAMPLE_VOCAB, build_kana_items
 
 DB_PATH = os.environ.get("DATABASE_PATH", os.path.join(BASE_DIR, "nihongo_public.db"))
 
