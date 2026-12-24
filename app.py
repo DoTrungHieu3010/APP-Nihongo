@@ -80,6 +80,10 @@ def create_app() -> Flask:
         resp.headers["Cache-Control"] = "no-cache"
         return resp
 
+    @application.route("/favicon.ico")
+    def favicon():
+        return "", 204
+
     # Đăng ký các nhóm chức năng (Blueprints)
     application.register_blueprint(auth_bp)
     application.register_blueprint(vocab_bp)

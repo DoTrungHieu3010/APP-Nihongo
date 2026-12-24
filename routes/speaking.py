@@ -58,7 +58,14 @@ def api_speaking_evaluate():
     if not target_jp:
         return jsonify({"error": "Thiếu câu mẫu tiếng Nhật để đối chiếu."}), 400
 
-    model_name = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash").strip() or "gemini-2.5-flash"
+    env_model = os.environ.get("GEMINI_MODEL", "").strip()
+    candidate_models = []
+    if env_model:
+        candidate_models.append(env_model)
+    for fallback_m in ("gemini-3.1-flash-lite", "gemini-3-flash-preview", "gemini-flash-latest"):
+        if fallback_m not in candidate_models:
+            candidate_models.append(fallback_m)
+
     prompt = (
         "Bạn là giáo viên phát âm tiếng Nhật (JLPT). Hãy nghe đoạn ghi âm của học viên và so sánh "
         f'với câu mẫu tiếng Nhật: "{target_jp}" (Romaji: "{target_romaji}", Nghĩa: "{target_vi}").\n'
@@ -90,30 +97,41 @@ def api_speaking_evaluate():
         },
     }
 
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={api_key}"
-    req = urllib.request.Request(
-        url,
-        data=json.dumps(body).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
-        method="POST",
-    )
+    payload_bytes = json.dumps(body).encode("utf-8")
+    raw_resp = None
+    last_err_code = 502
+    last_err_body = ""
 
-    try:
-        with urllib.request.urlopen(req, timeout=25) as resp:
-            raw_resp = json.loads(resp.read().decode("utf-8"))
-    except urllib.error.HTTPError as exc:
-        err_body = ""
+    for model_name in candidate_models:
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={api_key}"
+        req = urllib.request.Request(
+            url,
+            data=payload_bytes,
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
         try:
-            err_body = exc.read().decode("utf-8", errors="replace")[:300]
+            with urllib.request.urlopen(req, timeout=25) as resp:
+                raw_resp = json.loads(resp.read().decode("utf-8"))
+                break
+        except urllib.error.HTTPError as exc:
+            last_err_code = exc.code
+            try:
+                last_err_body = exc.read().decode("utf-8", errors="replace")[:300]
+            except Exception:
+                last_err_body = ""
+            if exc.code in (401, 403):
+                return jsonify({"error": "GEMINI_API_KEY không hợp lệ hoặc chưa được cấp quyền."}), 502
+            if exc.code == 429:
+                return jsonify({"error": "GEMINI_API_KEY tạm hết hạn mức (rate limit). Hãy thử lại sau ít phút."}), 429
+            if exc.code in (404, 503):
+                continue
+            return jsonify({"error": f"Lỗi Gemini API ({exc.code}).", "detail": last_err_body}), 502
         except Exception:
-            pass
-        if exc.code in (401, 403):
-            return jsonify({"error": "GEMINI_API_KEY không hợp lệ hoặc chưa được cấp quyền."}), 502
-        if exc.code == 429:
-            return jsonify({"error": "GEMINI_API_KEY tạm hết hạn mức (rate limit). Hãy thử lại sau ít phút."}), 429
-        return jsonify({"error": f"Lỗi Gemini API ({exc.code}).", "detail": err_body}), 502
-    except Exception:
-        return jsonify({"error": "Không thể kết nối tới Gemini API. Vui lòng thử lại."}), 502
+            return jsonify({"error": "Không thể kết nối tới Gemini API. Vui lòng thử lại."}), 502
+
+    if raw_resp is None:
+        return jsonify({"error": f"Lỗi Gemini API ({last_err_code}).", "detail": last_err_body}), 502
 
     try:
         text_out = raw_resp["candidates"][0]["content"]["parts"][0]["text"].strip()
