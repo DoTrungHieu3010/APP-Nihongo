@@ -3891,6 +3891,13 @@
 
     document.getElementById('loginForm').addEventListener('submit', async (e) => {
       e.preventDefault();
+      const submitBtn = e.target.querySelector('button[type="submit"]');
+      if (submitBtn && submitBtn.disabled) return;
+      const origText = submitBtn ? submitBtn.textContent : '';
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Đang đăng nhập...';
+      }
       const username = document.getElementById('loginUsername').value.trim();
       const password = document.getElementById('loginPassword').value;
       try {
@@ -3910,11 +3917,23 @@
       } catch (err) {
         document.getElementById('authErrorText').textContent = err.message;
         document.getElementById('authErrorBox').classList.remove('hidden');
+      } finally {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = origText;
+        }
       }
     });
 
     document.getElementById('registerForm').addEventListener('submit', async (e) => {
       e.preventDefault();
+      const submitBtn = e.target.querySelector('button[type="submit"]');
+      if (submitBtn && submitBtn.disabled) return;
+      const origText = submitBtn ? submitBtn.textContent : '';
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Đang tạo tài khoản...';
+      }
       const username = document.getElementById('regUsername').value.trim();
       const displayName = document.getElementById('regDisplayName').value.trim();
       const password = document.getElementById('regPassword').value;
@@ -3941,6 +3960,11 @@
       } catch (err) {
         document.getElementById('authErrorText').textContent = err.message;
         document.getElementById('authErrorBox').classList.remove('hidden');
+      } finally {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = origText;
+        }
       }
     });
 

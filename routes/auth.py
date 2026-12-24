@@ -51,16 +51,24 @@ def api_register():
 
         now = utc_now_iso()
         pw_hash = generate_password_hash(password)
+        try:
+            with conn:
+                cur = conn.execute(
+                    """
+                    INSERT INTO users (username, display_name, password_hash, created_at)
+                    VALUES (?, ?, ?, ?)
+                    RETURNING id
+                    """,
+                    (username, display_name, pw_hash, now),
+                )
+                user_id = cur.fetchone()["id"]
+        except Exception as exc:
+            err_name = type(exc).__name__
+            if "UniqueViolation" in err_name or "IntegrityError" in err_name or "unique" in str(exc).lower():
+                return jsonify({"error": "Tên đăng nhập này đã được sử dụng."}), 409
+            raise
+
         with conn:
-            cur = conn.execute(
-                """
-                INSERT INTO users (username, display_name, password_hash, created_at)
-                VALUES (?, ?, ?, ?)
-                RETURNING id
-                """,
-                (username, display_name, pw_hash, now),
-            )
-            user_id = cur.fetchone()["id"]
 
             if isinstance(guest_mastered, list) and guest_mastered:
                 for item_id in guest_mastered[:500]:
